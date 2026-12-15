@@ -1,0 +1,207 @@
+import {
+  get,
+  increment,
+  onDisconnect,
+  onValue,
+  ref,
+  remove,
+  serverTimestamp,
+  set,
+  update,
+} from 'firebase/database';
+import { auth, db } from '../firebase';
+import { serverNow } from '../hooks/useDb';
+import type { QuestionSet, Room, RoomSecrets, RoomState } from '../types';
+
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I / O to avoid confusion with 1 / 0
+
+function randomCode(): string {
+  let code = '';
+  for (let i = 0; i < 4; i++) code += CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
+  return code;
+}
+
+function myUid(): string {
+  const u = auth.currentUser?.uid;
+  if (!u) throw new Error('Not signed in');
+  return u;
+}
+
+export const cellKey = (cat: number, q: number) => `${cat}_${q}`;
+
+// ───────────────────────── Host ─────────────────────────
+
+export async function createRoom(
+  qs: QuestionSet,
+  settings: Room['settings'],
+): Promise<string> {
+  const hostUid = myUid();
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const code = randomCode();
+    if ((await get(ref(db, `rooms/${code}/hostUid`))).exists()) continue;
+    const room: Omit<Room, 'createdAt'> & { createdAt: object } = {
+      hostUid,
+      createdAt: serverTimestamp(),
+      title: qs.title,
+      settings,
+      board: qs.categories.map((c) => ({
+        name: c.name,
+        available: c.questions.map((q) => Boolean(q.question.trim())),
+      })),
+      state: { phase: 'lobby' },
+    };
+    const secrets: RoomSecrets = { hostUid, categories: qs.categories };
+    await set(ref(db, `rooms/${code}`), room);
+    await set(ref(db, `roomSecrets/${code}`), secrets);
+    localStorage.setItem('svoya-gra:hostRoom', code);
+    return code;
+  }
+  throw new Error('Could not find a free room code, try again');
+}
+
+export function hostSetState(code: string, state: RoomState) {
+  return set(ref(db, `rooms/${code}/state`), state);
+}
+
+export async function hostOpenQuestion(code: string, secrets: RoomSecrets, cat: number, q: number, value: number) {
+  const question = secrets.categories[cat].questions[q];
+  await update(ref(db, `rooms/${code}`), {
+    buzz: null,
+    state: { phase: 'question', cat, q, value, text: question.question },
+  });
+}
+
+export function hostOpenBuzzers(code: string, room: Room) {
+  return update(ref(db, `rooms/${code}/state`), {
+    phase: 'buzzing',
+    deadline: serverNow() + room.settings.buzzSeconds * 1000,
+  });
+}
+
+/** Called by the host's browser when a buzz arrives during "buzzing". */
+export function hostAcceptBuzz(code: string, room: Room, uid: string) {
+  return update(ref(db, `rooms/${code}/state`), {
+    phase: 'answering',
+    answeringUid: uid,
+    deadline: serverNow() + room.settings.answerSeconds * 1000,
+  });
+}
+
+/** Removes null/undefined fields so objects are safe to write with set(). */
+function clean<T extends object>(obj: T): T {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== null && v !== undefined)) as T;
+}
+
+function revealUpdates(room: Room, secrets: RoomSecrets, extra: Partial<RoomState> = {}) {
+  const { cat, q } = room.state;
+  if (cat === undefined || q === undefined) return {};
+  const state: RoomState = clean({
+    ...room.state,
+    phase: 'reveal',
+    answer: secrets.categories[cat]?.questions[q]?.answer || '—',
+    deadline: undefined,
+    answeringUid: undefined,
+    ...extra,
+  });
+  return { buzz: null, [`used/${cellKey(cat, q)}`]: true, state };
+}
+
+/** Shows the answer to everyone and marks the cell as used (time up / nobody knew / skip). */
+export function hostReveal(code: string, room: Room, secrets: RoomSecrets, extra: Partial<RoomState> = {}) {
+  return update(ref(db, `rooms/${code}`), revealUpdates(room, secrets, extra));
+}
+
+export function hostMarkCorrect(code: string, room: Room, secrets: RoomSecrets) {
+  const uid = room.state.answeringUid;
+  if (!uid) return Promise.resolve();
+  return update(ref(db, `rooms/${code}`), {
+    [`players/${uid}/score`]: increment(room.state.value ?? 0),
+    ...revealUpdates(room, secrets, { resultUid: uid }),
+  });
+}
+
+export function hostMarkWrong(code: string, room: Room, secrets: RoomSecrets) {
+  const uid = room.state.answeringUid;
+  if (!uid) return Promise.resolve();
+  const lockedOut = { ...(room.state.lockedOut ?? {}), [uid]: true };
+  const scoreUpdate = { [`players/${uid}/score`]: increment(-(room.state.value ?? 0)) };
+  // Anyone left who can still buzz?
+  const stillCanBuzz = Object.entries(room.players ?? {}).some(
+    ([pid, p]) => p.online !== false && !lockedOut[pid],
+  );
+  if (!stillCanBuzz) {
+    return update(ref(db, `rooms/${code}`), {
+      ...scoreUpdate,
+      ...revealUpdates({ ...room, state: { ...room.state, lockedOut } }, secrets),
+    });
+  }
+  // Re-open the buzzers for the others with a fresh buzz timer.
+  return update(ref(db, `rooms/${code}`), {
+    ...scoreUpdate,
+    buzz: null,
+    'state/phase': 'buzzing',
+    'state/answeringUid': null,
+    'state/lockedOut': lockedOut,
+    'state/deadline': serverNow() + room.settings.buzzSeconds * 1000,
+  });
+}
+
+export function hostClearBuzz(code: string) {
+  return remove(ref(db, `rooms/${code}/buzz`));
+}
+
+export function hostSetScore(code: string, uid: string, score: number) {
+  return set(ref(db, `rooms/${code}/players/${uid}/score`), score);
+}
+
+export function hostKick(code: string, uid: string) {
+  return remove(ref(db, `rooms/${code}/players/${uid}`));
+}
+
+export async function hostDeleteRoom(code: string) {
+  await remove(ref(db, `roomSecrets/${code}`));
+  await remove(ref(db, `rooms/${code}`));
+  localStorage.removeItem('svoya-gra:hostRoom');
+}
+
+// ───────────────────────── Player ─────────────────────────
+
+export class JoinError extends Error {}
+
+export async function joinRoom(code: string, name: string): Promise<void> {
+  const uid = myUid();
+  const roomSnap = await get(ref(db, `rooms/${code}/hostUid`));
+  if (!roomSnap.exists()) throw new JoinError('Кімнату з таким кодом не знайдено');
+  if (roomSnap.val() === uid) throw new JoinError('Це ваша власна кімната — відкрийте її як ведучий або в іншому браузері');
+  const playerRef = ref(db, `rooms/${code}/players/${uid}`);
+  const existing = await get(playerRef);
+  if (existing.exists()) {
+    await update(playerRef, { name, online: true });
+  } else {
+    await set(playerRef, { name, score: 0, joinedAt: serverTimestamp(), online: true });
+  }
+  localStorage.setItem('svoya-gra:player', JSON.stringify({ code, name }));
+}
+
+/** Keeps players/{uid}/online true while this tab is connected, false when it disconnects. */
+export function trackPresence(code: string): () => void {
+  const uid = myUid();
+  const onlineRef = ref(db, `rooms/${code}/players/${uid}/online`);
+  return onValue(ref(db, '.info/connected'), async (snap) => {
+    if (snap.val() !== true) return;
+    // Only touch the flag if we're still in the room (we may have been removed by the host).
+    if (!(await get(ref(db, `rooms/${code}/players/${uid}/name`))).exists()) return;
+    await onDisconnect(onlineRef).set(false);
+    await set(onlineRef, true);
+  });
+}
+
+/** Tries to buzz. Resolves true if we were first; the database rules reject everyone else. */
+export async function buzz(code: string): Promise<boolean> {
+  try {
+    await set(ref(db, `rooms/${code}/buzz`), { uid: myUid(), at: serverTimestamp() });
+    return true;
+  } catch {
+    return false;
+  }
+}

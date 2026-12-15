@@ -1,1 +1,162 @@
-# svoya-gra
+# Своя гра
+
+A Jeopardy-style quiz game for a group. The **host** runs the game on a laptop or TV, and **players** join from their phones with a 4-letter room code and press a big buzzer.
+
+- **Host → Створення (Create):** make question sets: 6 categories × 5 questions (200–1000). Includes a demo set and JSON import/export.
+- **Host → Гра (Play):** create a room, see players join live, open questions, run the buzz and answer timers, and mark answers **+ Правильно** or **− Неправильно**.
+- **Player:** enter the room code and a name, then see the question, the timer, the scores and a big buzzer (the space bar works too).
+
+Built with React + Vite + TypeScript, Firebase Realtime Database with anonymous sign-in, and hosted on Vercel.
+
+---
+
+## Setup guide (no terminal needed)
+
+You need three free accounts: **Google** (for Firebase), **GitHub** (you already have one) and **Vercel**. It takes about 15 minutes.
+
+### Step 1: Create a Firebase project
+
+1. Go to <https://console.firebase.google.com> and sign in with your Google account.
+2. Click **Create a project** (or **Add project**).
+3. Name it, e.g. `svoya-gra`, and click **Continue**.
+4. Google Analytics isn't needed. Switch it off and click **Create project**, then **Continue**.
+
+### Step 2: Turn on anonymous sign-in
+
+Anonymous sign-in gives every browser an invisible ID, so nobody has to register.
+
+1. In the left menu, open **Build → Authentication** and click **Get started**.
+2. Open the **Sign-in method** tab.
+3. Click **Anonymous**, switch on **Enable** and click **Save**.
+
+### Step 3: Create the Realtime Database and add the security rules
+
+1. In the left menu, open **Build → Realtime Database** and click **Create Database**.
+2. Location: choose **Belgium (europe-west1)**, the closest to Ukraine. Click **Next**.
+3. Choose **Start in locked mode** and click **Enable**.
+4. Open the **Rules** tab at the top.
+5. Delete everything in the editor. Then open [`database.rules.json`](database.rules.json) in this repository on GitHub, copy all of it and paste it in.
+6. Click **Publish**.
+
+These rules stop players from cheating. Players can't change their own score, see the answers, buzz before the buzzers open, or take over someone else's room.
+
+### Step 4: Get your Firebase settings
+
+1. Click the **gear icon ⚙** next to "Project Overview" (top left) and choose **Project settings**.
+2. In the **General** tab, scroll down to **Your apps** and click the **`</>`** (Web) icon.
+3. Nickname: `svoya-gra`. **Don't** tick "Firebase Hosting". Click **Register app**.
+4. You'll see code with a `firebaseConfig` block like this:
+
+   ```js
+   const firebaseConfig = {
+     apiKey: "AIza...",
+     authDomain: "svoya-gra-xxxx.firebaseapp.com",
+     databaseURL: "https://svoya-gra-xxxx-default-rtdb.europe-west1.firebasedatabase.app",
+     projectId: "svoya-gra-xxxx",
+     storageBucket: "...",
+     messagingSenderId: "...",
+     appId: "1:123...:web:abc..."
+   };
+   ```
+
+   Keep this page open, because you'll copy 5 of these values in Step 6. If `databaseURL` is missing, copy the URL shown at the top of the **Realtime Database → Data** tab (it starts with `https://` and ends with `firebasedatabase.app` or `firebaseio.com`).
+
+> These values aren't passwords. Every Firebase web app sends them to the browser. Your data is protected by the rules from Step 3.
+
+### Step 5: Put the code on the `main` branch
+
+Vercel publishes the `main` branch. The code is on the branch `claude/bold-fermi-jpbz8l` for now, so merge it on the GitHub website:
+
+1. Open your repository on GitHub: `github.com/antonovolegwork-eng/svoya-gra`.
+2. If you see a yellow bar saying **"claude/bold-fermi-jpbz8l had recent pushes"**, click **Compare & pull request**. Otherwise, open the **Pull requests** tab → **New pull request** → set *compare* to `claude/bold-fermi-jpbz8l`.
+3. Click **Create pull request**, then **Merge pull request** → **Confirm merge**.
+
+### Step 6: Deploy on Vercel
+
+1. Go to <https://vercel.com/signup> and choose **Continue with GitHub**.
+2. Click **Add New… → Project**.
+3. Find `svoya-gra` in the list and click **Import**. If it isn't listed, click **Adjust GitHub App Permissions** and give Vercel access to the repository.
+4. **Framework Preset** should say **Vite**. Leave the build settings as they are.
+5. Open **Environment Variables** and add these 5, one at a time (Key on the left, Value on the right, without quotes):
+
+   | Key | Value from Step 4 |
+   |---|---|
+   | `VITE_FIREBASE_API_KEY` | `apiKey` |
+   | `VITE_FIREBASE_AUTH_DOMAIN` | `authDomain` |
+   | `VITE_FIREBASE_DATABASE_URL` | `databaseURL` |
+   | `VITE_FIREBASE_PROJECT_ID` | `projectId` |
+   | `VITE_FIREBASE_APP_ID` | `appId` |
+
+6. Click **Deploy** and wait about a minute. 🎉 You'll get a link like `https://svoya-gra-xxxx.vercel.app`.
+
+From now on, every change merged into `main` on GitHub is published automatically.
+
+### Step 7: Play
+
+1. **Host:** open the site on a laptop (connect it to a TV if you can) → **Я ведучий** → **Демо-набір** to try it, or **+ Новий набір** to write your own questions → **Зберегти**.
+2. Go to **Гра**, choose the set and timers, and click **Створити кімнату**. A big room code appears.
+3. **Players:** open the same site on their phones → **Я гравець** → type the code and their name. They appear on the host's screen right away.
+4. Host: **Почати гру** → click a cell on the board → read the question aloud → **Відкрити кнопки**.
+5. The first player to press the buzzer answers out loud. The host clicks **+ Правильно** (they gain the points) or **− Неправильно** (they lose the points, and the buzzers reopen for everyone else).
+6. If the buzz timer runs out with nobody pressing, the answer is shown automatically. Click **До табло** to return to the board, and **Завершити гру** to show the final standings.
+
+**Tips**
+
+- If a score is wrong, the host can click it in the sidebar and type the correct number.
+- If the host refreshes the page, go to **Гра → Повернутися** to get back into the room. Players who refresh rejoin automatically.
+- Question sets are tied to the browser you made them in (that's how anonymous sign-in works). Use **Експорт** to save a `.json` backup, and **Імпорт .json** to load it in another browser or on another computer.
+- Each question has two timers: the buzz timer (default 10 s, how long players have to press) and the answer timer (default 15 s). When the answer timer runs out, the host still decides with + or −.
+
+---
+
+## Troubleshooting
+
+| What you see | Fix |
+|---|---|
+| "Firebase ще не налаштовано" | The environment variables are missing. In Vercel open **Settings → Environment Variables**, check the 5 keys, then **Deployments → ⋯ → Redeploy**. |
+| "Анонімний вхід вимкнено" | Redo Step 2. |
+| "Permission denied" / "Помилка доступу" | The rules weren't published. Redo Step 3, steps 4–6. |
+| Stuck on "Підключення…" | `VITE_FIREBASE_DATABASE_URL` is wrong. Copy it again from Realtime Database → Data. |
+| "Кімнату з таким кодом не знайдено" | Check the code, or the host closed the room. |
+
+The free Firebase plan (Spark) allows 100 people connected at once, which is plenty for a party.
+
+---
+
+## Running it on your own computer (optional, for developers)
+
+Install [Node.js](https://nodejs.org) (LTS) and [Git](https://git-scm.com), then run these in a terminal:
+
+```bash
+git clone https://github.com/antonovolegwork-eng/svoya-gra.git
+```
+
+```bash
+cd svoya-gra
+```
+
+```bash
+npm install
+```
+
+Copy `.env.example` to a new file named `.env.local`, fill in the values from Step 4, then run:
+
+```bash
+npm run dev
+```
+
+Open the address it prints (usually http://localhost:5173).
+
+### Project structure
+
+```
+database.rules.json      Firebase security rules (paste into the console)
+src/firebase.ts          Firebase connection (reads VITE_FIREBASE_* variables)
+src/types.ts             Data shapes for sets, rooms and players
+src/lib/sets.ts          Saving/loading question sets, demo set, import/export
+src/lib/room.ts          Game actions: create/join room, buzz, open question, score
+src/pages/host/          Create mode (SetList, SetEditor) and Play mode (PlaySetup, HostGame)
+src/pages/player/        Join screen and the player game screen with the buzzer
+```
+
+How a round works: the host's browser is the referee. Players can only write their own entry and the single `buzz` slot. The database rules allow just one buzz, and only while the buzzers are open and the timer is running, so whoever reaches the server first wins. The host's browser sees the buzz, starts the answer timer and updates the scores. The answers live in a separate `roomSecrets` area that only the host can read, and each one is sent to players only when it is revealed.

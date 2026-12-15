@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.env.local
+.vercel
+*.log
+database-debug.log
+firebase-debug.log
+*.tsbuildinfo
