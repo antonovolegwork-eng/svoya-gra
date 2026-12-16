@@ -205,10 +205,15 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
         <h3>Гравці</h3>
         <Scoreboard room={room} onEditScore={editScore} onKick={state.phase === 'lobby' ? kick : undefined} />
         <p className="muted small">Натисніть на рахунок, щоб виправити його вручну.</p>
-        {!isPanel && (
+        {/* Kept off the shared screen during the game: set up the remote in the lobby. */}
+        {!isPanel && state.phase === 'lobby' && (
           <>
             <hr />
             <RemoteLauncher code={code} secrets={secrets} />
+          </>
+        )}
+        {!isPanel && (state.phase === 'lobby' || state.phase === 'finished') && (
+          <>
             <hr />
             <button className="btn danger small" onClick={closeRoom}>Закрити кімнату</button>
           </>

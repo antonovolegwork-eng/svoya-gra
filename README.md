@@ -102,7 +102,7 @@ From now on, every change merged into `main` on GitHub is published automaticall
 
 **Sharing your screen: the host control panel (🎛 Пульт ведучого)**
 
-The main host screen never shows the answers, so it's safe to share with players. To see the answers, use the control panel from the right-hand sidebar:
+The main host screen never shows the answers, so it's safe to share with players. To see the answers, open the control panel from the right-hand sidebar. These buttons are only shown in the lobby, before you click **Почати гру**, so set up the panel first:
 
 - **🪟 Відкрити в окремому вікні:** opens the panel in a separate window on your computer. Only use this if you share just the game tab or window, not your whole screen.
 - **📱 Пульт на телефоні:** shows a QR code. Scan it with your phone camera and the panel opens on your phone. This is the safest option, and you can run the whole game from your phone. ⚠ Don't let players see the QR code, because it unlocks the answers. Open it and hide it again before you start sharing.
