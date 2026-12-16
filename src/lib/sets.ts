@@ -1,6 +1,11 @@
 import { get, push, ref, remove, set } from 'firebase/database';
 import { auth, db } from '../firebase';
 import { CATEGORY_COUNT, VALUES, type Category, type Media, type Question, type QuestionSet } from '../types';
+
+/** The set's rounds: [round 1] or [round 1, round 2]. */
+export function roundsOf(s: QuestionSet): Category[][] {
+  return s.round2 ? [s.categories, s.round2] : [s.categories];
+}
 import { deleteAllSetMedia, uploadImage } from './media';
 
 /** In exported .json files an uploaded photo travels inside the file as `data`. */
@@ -17,51 +22,56 @@ function normalizeMedia(raw: unknown): PortableMedia | undefined {
 
 /** Calls fn for every attached photo/video slot in the set. */
 function eachMedia(s: QuestionSet, fn: (q: Question, key: 'qMedia' | 'aMedia') => void) {
-  for (const c of s.categories)
+  for (const c of roundsOf(s).flat())
     for (const q of c.questions) {
       if (q.qMedia) fn(q, 'qMedia');
       if (q.aMedia) fn(q, 'aMedia');
     }
 }
 
-export function emptySet(): QuestionSet {
-  return {
-    title: 'Новий набір',
-    updatedAt: Date.now(),
-    categories: Array.from({ length: CATEGORY_COUNT }, (_, i) => ({
-      name: `Категорія ${i + 1}`,
-      questions: VALUES.map(() => ({ question: '', answer: '' })),
-    })),
-  };
+export function emptyCategories(): Category[] {
+  return Array.from({ length: CATEGORY_COUNT }, (_, i) => ({
+    name: `Категорія ${i + 1}`,
+    questions: VALUES.map(() => ({ question: '', answer: '' })),
+  }));
 }
 
-/** Makes sure any loaded/imported data has exactly 6 categories × 5 questions with string fields. */
+export function emptySet(): QuestionSet {
+  return { title: 'Новий набір', updatedAt: Date.now(), categories: emptyCategories() };
+}
+
+/** Makes sure any loaded/imported data has 6 categories × 5 questions per round, with string fields. */
 export function normalizeSet(raw: unknown): QuestionSet {
   const data = (raw ?? {}) as Partial<QuestionSet>;
-  const base = emptySet();
-  const cats = Array.isArray(data.categories) ? data.categories : Object.values(data.categories ?? {});
-  return {
-    title: typeof data.title === 'string' && data.title.trim() ? data.title : base.title,
+  const out: QuestionSet = {
+    title: typeof data.title === 'string' && data.title.trim() ? data.title : 'Новий набір',
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
-    categories: base.categories.map((emptyCat, ci) => {
-      const c = (cats[ci] ?? {}) as Partial<Category>;
-      const qs = (Array.isArray(c.questions) ? c.questions : Object.values(c.questions ?? {})) as Partial<Question>[];
-      return {
-        name: typeof c.name === 'string' ? c.name : emptyCat.name,
-        questions: emptyCat.questions.map((_, qi) => {
-          const q: Question = {
-            question: String(qs[qi]?.question ?? ''),
-            answer: String(qs[qi]?.answer ?? ''),
-          };
-          const qMedia = normalizeMedia(qs[qi]?.qMedia);
-          const aMedia = normalizeMedia(qs[qi]?.aMedia);
-          if (qMedia) q.qMedia = qMedia;
-          if (aMedia) q.aMedia = aMedia;
-          return q;
-        }),
-      };
-    }),
+    categories: normalizeCategories(data.categories),
   };
+  if (data.round2) out.round2 = normalizeCategories(data.round2);
+  return out;
+}
+
+function normalizeCategories(raw: unknown): Category[] {
+  const cats = (Array.isArray(raw) ? raw : Object.values(raw ?? {})) as Partial<Category>[];
+  return emptyCategories().map((emptyCat, ci) => {
+    const c = cats[ci] ?? {};
+    const qs = (Array.isArray(c.questions) ? c.questions : Object.values(c.questions ?? {})) as Partial<Question>[];
+    return {
+      name: typeof c.name === 'string' ? c.name : emptyCat.name,
+      questions: emptyCat.questions.map((_, qi) => {
+        const q: Question = {
+          question: String(qs[qi]?.question ?? ''),
+          answer: String(qs[qi]?.answer ?? ''),
+        };
+        const qMedia = normalizeMedia(qs[qi]?.qMedia);
+        const aMedia = normalizeMedia(qs[qi]?.aMedia);
+        if (qMedia) q.qMedia = qMedia;
+        if (aMedia) q.aMedia = aMedia;
+        return q;
+      }),
+    };
+  });
 }
 
 function uid(): string {
@@ -107,8 +117,13 @@ export const hasQuestion = (q: Question) => Boolean(q.question.trim() || q.qMedi
 export const hasAnswer = (q: Question) => Boolean(q.answer.trim() || q.aMedia);
 
 export function countFilled(s: QuestionSet): number {
-  return s.categories.reduce((n, c) => n + c.questions.filter((q) => hasQuestion(q) && hasAnswer(q)).length, 0);
+  return roundsOf(s)
+    .flat()
+    .reduce((n, c) => n + c.questions.filter((q) => hasQuestion(q) && hasAnswer(q)).length, 0);
 }
+
+/** 30 questions per round. */
+export const questionTotal = (s: QuestionSet) => roundsOf(s).length * CATEGORY_COUNT * VALUES.length;
 
 /** Downloads the set as a .json file, with uploaded photos packed inside it. */
 export async function downloadSet(id: string, s: QuestionSet) {

@@ -11,9 +11,9 @@ import {
 } from 'firebase/database';
 import { auth, db } from '../firebase';
 import { serverNow } from '../hooks/useDb';
-import type { QuestionSet, Room, RoomSecrets, RoomState, ShownMedia } from '../types';
+import { ROUND_VALUES, type Category, type QuestionSet, type Room, type RoomSecrets, type RoomState, type ShownMedia } from '../types';
 import { resolveMedia } from './media';
-import { hasQuestion } from './sets';
+import { hasQuestion, roundsOf } from './sets';
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I / O to avoid confusion with 1 / 0
 
@@ -31,6 +31,11 @@ function myUid(): string {
 
 export const cellKey = (cat: number, q: number) => `${cat}_${q}`;
 
+/** The questions of a round (0 = first, 1 = second). */
+export function secretCategories(secrets: RoomSecrets, round = 0): Category[] {
+  return (round === 1 ? secrets.round2 : secrets.categories) ?? [];
+}
+
 /** Long random secret for the phone-remote link (impossible to guess). */
 export function newPairCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(15));
@@ -43,8 +48,13 @@ export async function createRoom(
   qs: QuestionSet,
   setId: string,
   settings: Room['settings'],
+  roundCount = 1,
 ): Promise<string> {
   const hostUid = myUid();
+  const rounds = roundsOf(qs).slice(0, Math.max(1, roundCount));
+  const boards = rounds.map((cats) =>
+    cats.map((c) => ({ name: c.name, available: c.questions.map(hasQuestion) })),
+  );
   for (let attempt = 0; attempt < 10; attempt++) {
     const code = randomCode();
     if ((await get(ref(db, `rooms/${code}/hostUid`))).exists()) continue;
@@ -53,13 +63,15 @@ export async function createRoom(
       createdAt: serverTimestamp(),
       title: qs.title,
       settings,
-      board: qs.categories.map((c) => ({
-        name: c.name,
-        available: c.questions.map(hasQuestion),
-      })),
+      board: boards[0],
+      boards,
+      round: 0,
+      roundCount: boards.length,
+      values: ROUND_VALUES[0],
       state: { phase: 'lobby' },
     };
-    const secrets: RoomSecrets = { hostUid, setId, pairCode: newPairCode(), categories: qs.categories };
+    const secrets: RoomSecrets = { hostUid, setId, pairCode: newPairCode(), categories: rounds[0] };
+    if (rounds[1]) secrets.round2 = rounds[1];
     await set(ref(db, `rooms/${code}`), room);
     await set(ref(db, `roomSecrets/${code}`), secrets);
     localStorage.setItem('svoya-gra:hostRoom', code);
@@ -73,14 +85,28 @@ export function hostSetState(code: string, state: RoomState) {
 }
 
 /** The question's photo/video, made readable for the players (uploaded photos are copied in). */
-function secretMedia(secrets: RoomSecrets, cat: number, q: number, which: 'qMedia' | 'aMedia'): Promise<ShownMedia | null> {
-  const m = secrets.categories[cat]?.questions[q]?.[which];
+function secretMedia(
+  secrets: RoomSecrets,
+  round: number,
+  cat: number,
+  q: number,
+  which: 'qMedia' | 'aMedia',
+): Promise<ShownMedia | null> {
+  const m = secretCategories(secrets, round)[cat]?.questions[q]?.[which];
   return resolveMedia(m, secrets.hostUid, secrets.setId).catch(() => null);
 }
 
-export async function hostOpenQuestion(code: string, secrets: RoomSecrets, cat: number, q: number, value: number) {
-  const question = secrets.categories[cat].questions[q];
-  const media = await secretMedia(secrets, cat, q, 'qMedia');
+export async function hostOpenQuestion(
+  code: string,
+  room: Room,
+  secrets: RoomSecrets,
+  cat: number,
+  q: number,
+  value: number,
+) {
+  const round = room.round ?? 0;
+  const question = secretCategories(secrets, round)[cat].questions[q];
+  const media = await secretMedia(secrets, round, cat, q, 'qMedia');
   const state: RoomState = { phase: 'question', cat, q, value, text: question.question };
   if (media) state.media = media;
   await update(ref(db, `rooms/${code}`), { buzz: null, state });
@@ -110,11 +136,12 @@ function clean<T extends object>(obj: T): T {
 async function revealUpdates(room: Room, secrets: RoomSecrets, extra: Partial<RoomState> = {}) {
   const { cat, q } = room.state;
   if (cat === undefined || q === undefined) return {};
-  const answerMedia = await secretMedia(secrets, cat, q, 'aMedia');
+  const round = room.round ?? 0;
+  const answerMedia = await secretMedia(secrets, round, cat, q, 'aMedia');
   const state: RoomState = clean({
     ...room.state,
     phase: 'reveal',
-    answer: secrets.categories[cat]?.questions[q]?.answer || (answerMedia ? '' : '—'),
+    answer: secretCategories(secrets, round)[cat]?.questions[q]?.answer || (answerMedia ? '' : '—'),
     answerMedia: answerMedia ?? undefined,
     deadline: undefined,
     answeringUid: undefined,
@@ -160,6 +187,20 @@ export async function hostMarkWrong(code: string, room: Room, secrets: RoomSecre
     'state/answeringUid': null,
     'state/lockedOut': lockedOut,
     'state/deadline': serverNow() + room.settings.buzzSeconds * 1000,
+  });
+}
+
+/** Moves the game to round 2: new board, doubled values, scores stay. */
+export function hostStartRound2(code: string, room: Room) {
+  const board = room.boards?.[1];
+  if (!board) return Promise.resolve();
+  return update(ref(db, `rooms/${code}`), {
+    round: 1,
+    board,
+    values: ROUND_VALUES[1],
+    used: null,
+    buzz: null,
+    state: { phase: 'board' },
   });
 }
 

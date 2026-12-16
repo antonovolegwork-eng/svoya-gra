@@ -3,7 +3,7 @@ import { auth } from '../../firebase';
 import { useDbValue } from '../../hooks/useDb';
 import { createRoom } from '../../lib/room';
 import { hashParam, navigate } from '../../lib/router';
-import { countFilled, normalizeSet, setsPath } from '../../lib/sets';
+import { countFilled, normalizeSet, questionTotal, setsPath } from '../../lib/sets';
 import type { QuestionSet } from '../../types';
 
 export function PlaySetup() {
@@ -11,6 +11,7 @@ export function PlaySetup() {
   const [setId, setSetId] = useState<string>(hashParam('set') ?? '');
   const [buzzSeconds, setBuzzSeconds] = useState(10);
   const [answerSeconds, setAnswerSeconds] = useState(15);
+  const [rounds, setRounds] = useState(2);
   const [busy, setBusy] = useState(false);
 
   // An unfinished room from earlier (e.g. the page was refreshed)?
@@ -29,7 +30,7 @@ export function PlaySetup() {
       const code = await createRoom(chosen, chosenId, {
         buzzSeconds: clamp(buzzSeconds, 3, 60),
         answerSeconds: clamp(answerSeconds, 3, 120),
-      });
+      }, chosen.round2 ? rounds : 1);
       navigate(`/host/room/${code}`);
     } catch (e) {
       alert(`Не вдалося створити кімнату: ${(e as Error).message}`);
@@ -59,11 +60,20 @@ export function PlaySetup() {
             <select value={chosenId} onChange={(e) => setSetId(e.target.value)}>
               {list.map(([id, s]) => (
                 <option key={id} value={id}>
-                  {s.title} ({countFilled(s)}/30)
+                  {s.title} ({s.round2 ? '2 раунди, ' : ''}{countFilled(s)}/{questionTotal(s)})
                 </option>
               ))}
             </select>
           </label>
+          {chosen?.round2 && (
+            <label className="field">
+              <span>Скільки раундів грати</span>
+              <select value={rounds} onChange={(e) => setRounds(+e.target.value)}>
+                <option value={2}>2 раунди (у 2-му — подвійні бали)</option>
+                <option value={1}>Лише 1-й раунд</option>
+              </select>
+            </label>
+          )}
           <div className="row wrap">
             <label className="field">
               <span>Час на натискання кнопки, с</span>

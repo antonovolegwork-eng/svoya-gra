@@ -1,7 +1,17 @@
 import { useRef, useState } from 'react';
 import { useDbValue } from '../../hooks/useDb';
 import { navigate } from '../../lib/router';
-import { countFilled, createSet, deleteSet, demoSet, downloadSet, emptySet, normalizeSet, setsPath } from '../../lib/sets';
+import {
+  countFilled,
+  createSet,
+  deleteSet,
+  demoSet,
+  downloadSet,
+  emptySet,
+  normalizeSet,
+  questionTotal,
+  setsPath,
+} from '../../lib/sets';
 import type { QuestionSet } from '../../types';
 
 export function SetList() {
@@ -67,7 +77,7 @@ export function SetList() {
           <div key={id} className="card set-card">
             <h3>{s.title}</h3>
             <p className="muted">
-              Заповнено {countFilled(s)} / 30 · змінено {new Date(s.updatedAt).toLocaleString('uk-UA')}
+              {s.round2 ? '2 раунди' : '1 раунд'} · заповнено {countFilled(s)} / {questionTotal(s)} · змінено {new Date(s.updatedAt).toLocaleString('uk-UA')}
             </p>
             <div className="row wrap">
               <button className="btn primary" onClick={() => navigate(`/host/sets/${id}`)}>Редагувати</button>

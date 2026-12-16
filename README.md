@@ -2,7 +2,7 @@
 
 A Jeopardy-style quiz game for a group. The **host** runs the game on a laptop or TV, and **players** join from their phones with a 4-letter room code and press a big buzzer.
 
-- **Host → Створення (Create):** make question sets: 6 categories × 5 questions (200–1000), each question and answer with optional **photo or video**. Includes a demo set and JSON import/export.
+- **Host → Створення (Create):** make question sets with **1 or 2 rounds**: 6 categories × 5 questions per round (round 1: 200–1000, round 2: double, 400–2000), each question and answer with optional **photo or video**. Includes a demo set and JSON import/export.
 - **Host → Гра (Play):** create a room, see players join live, open questions, run the buzz and answer timers, and mark answers **+ Правильно** or **− Неправильно**. The host's main screen never shows answers, so you can share it on a call or a TV; the answers are in the **🎛 Пульт ведучого** (host control panel), in a separate window or on your phone.
 - **Player:** enter the room code and a name, then see the question, the timer, the scores and a big buzzer (the space bar works too).
 
@@ -108,6 +108,12 @@ The main host screen never shows the answers, so it's safe to share with players
 - **📱 Пульт на телефоні:** shows a QR code. Scan it with your phone camera and the panel opens on your phone. This is the safest option, and you can run the whole game from your phone. ⚠ Don't let players see the QR code, because it unlocks the answers. Open it and hide it again before you start sharing.
 
 The panel shows the answer (with its photo or video) and has all the same buttons: picking questions, opening the buzzers, + / −, and so on. Keep the main host screen open during the game, because it's the one that runs the timers.
+
+**Two rounds**
+
+- In the editor, click **+ Додати 2-й раунд** to add a second round with 6 more categories, worth double points (400–2000). Switch between the rounds with the **Раунд 1** / **Раунд 2** tabs. **Видалити 2-й раунд** removes it.
+- When you create a room from a two-round set, choose **2 раунди** or **Лише 1-й раунд** (round 1 only).
+- During the game, a **Раунд 1** / **Раунд 2** badge shows which round you're in. When you're done with round 1, click **▶ Раунд 2** under the board. Scores carry over into round 2.
 
 **Tips**
 

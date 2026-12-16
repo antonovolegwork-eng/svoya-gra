@@ -1,4 +1,9 @@
-export const VALUES = [200, 400, 600, 800, 1000] as const;
+/** Point values per round: round 2 is worth double. */
+export const ROUND_VALUES: number[][] = [
+  [200, 400, 600, 800, 1000],
+  [400, 800, 1200, 1600, 2000],
+];
+export const VALUES = ROUND_VALUES[0];
 export const CATEGORY_COUNT = 6;
 
 /**
@@ -32,7 +37,8 @@ export interface Category {
 
 export interface QuestionSet {
   title: string;
-  categories: Category[]; // always 6
+  categories: Category[]; // round 1: always 6
+  round2?: Category[]; // optional round 2: 6 more categories, double points
   updatedAt: number;
 }
 
@@ -78,7 +84,11 @@ export interface Room {
   createdAt: number;
   title: string;
   settings: { buzzSeconds: number; answerSeconds: number };
-  board: BoardCategory[];
+  board: BoardCategory[]; // the current round's board
+  boards?: BoardCategory[][]; // every round's board
+  round?: number; // current round: 0 = first, 1 = second
+  roundCount?: number; // 1 or 2
+  values?: number[]; // point values of the current round
   used?: Record<string, boolean>; // key: `${cat}_${q}`
   state: RoomState;
   players?: Record<string, Player>;
@@ -90,5 +100,6 @@ export interface RoomSecrets {
   hostUid: string;
   setId?: string; // where uploaded photos live: media/{hostUid}/{setId}
   pairCode?: string; // secret in the phone-remote link; lets the host's phone open the control panel
-  categories: Category[];
+  categories: Category[]; // round 1
+  round2?: Category[];
 }

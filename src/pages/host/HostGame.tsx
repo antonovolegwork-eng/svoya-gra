@@ -18,9 +18,11 @@ import {
   hostMarkWrong,
   hostOpenBuzzers,
   hostOpenQuestion,
+  hostStartRound2,
   hostReveal,
   hostSetScore,
   hostSetState,
+  secretCategories,
 } from '../../lib/room';
 import { navigate } from '../../lib/router';
 import { VALUES, type Media, type Room, type RoomSecrets } from '../../types';
@@ -84,7 +86,10 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
   };
 
   const joinUrl = `${window.location.origin}/#/join/${code}`;
-  const remaining = VALUES.length * room.board.length -
+  const round = room.round ?? 0;
+  const roundCount = room.roundCount ?? 1;
+  const hasNextRound = round + 1 < roundCount;
+  const remaining = (room.values ?? VALUES).length * room.board.length -
     Object.keys(room.used ?? {}).length -
     room.board.reduce((n, c) => n + (c.available ?? []).filter((a) => !a).length, 0);
 
@@ -92,7 +97,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
   if (state.phase === 'lobby') {
     main = (
       <div className="card stack center-text">
-        <p className="muted">Код кімнати</p>
+        <p className="muted">Код кімнати{roundCount > 1 ? ' · гра на 2 раунди' : ''}</p>
         <div className="room-code">{code}</div>
         <p>
           Гравці відкривають <strong>{window.location.host}</strong>, тиснуть «Я гравець» і вводять код.
@@ -112,10 +117,26 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
   } else if (state.phase === 'board') {
     main = (
       <div className="stack">
-        <Board room={room} onPick={(c, q, v) => run(hostOpenQuestion(code, secrets, c, q, v))} />
+        <Board room={room} onPick={(c, q, v) => run(hostOpenQuestion(code, room, secrets, c, q, v))} />
         <div className="row between wrap">
-          <span className="muted">Залишилось питань: {remaining}</span>
-          <button className="btn" onClick={endGame}>Завершити гру</button>
+          <span className="muted">Залишилось питань у раунді: {remaining}</span>
+          <div className="row wrap">
+            {hasNextRound ? (
+              <button
+                className={`btn ${remaining === 0 ? 'primary big' : ''}`}
+                onClick={() =>
+                  (remaining === 0 || confirm(`У раунді ще ${remaining} питань. Перейти до раунду 2?`)) &&
+                  run(hostStartRound2(code, room))
+                }
+              >
+                ▶ Раунд 2
+              </button>
+            ) : (
+              <button className={`btn ${remaining === 0 ? 'primary big' : ''}`} onClick={endGame}>
+                Завершити гру
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -124,7 +145,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
   } else {
     // question / buzzing / answering / reveal
     const cat = state.cat ?? 0;
-    const hostQ = secrets.categories[cat]?.questions[state.q ?? 0];
+    const hostQ = secretCategories(secrets, round)[cat]?.questions[state.q ?? 0];
     const hostAnswer = hostQ?.answer;
     main = (
       <div className="card stack question-card">
@@ -197,7 +218,12 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
       <section className="game-main">
         <div className="row between wrap">
           <h2>{isPanel ? '🎛 Пульт ведучого' : room.title}</h2>
-          <span className="code-chip">Кімната: <strong>{code}</strong></span>
+          <div className="row">
+            {roundCount > 1 && state.phase !== 'lobby' && state.phase !== 'finished' && (
+              <span className="round-chip">Раунд {round + 1}</span>
+            )}
+            <span className="code-chip">Кімната: <strong>{code}</strong></span>
+          </div>
         </div>
         {main}
       </section>
