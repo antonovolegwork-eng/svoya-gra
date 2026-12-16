@@ -18,7 +18,7 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
   const [linkMode, setLinkMode] = useState(false);
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
-  const shown = useShownMedia(value, setId);
+  const shown = useShownMedia(value, auth.currentUser?.uid ?? '', setId);
 
   const onFile = async (file: File) => {
     setError('');
@@ -111,15 +111,15 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
 const cache = new Map<string, ShownMedia | null>();
 
 /** Loads an uploaded photo (once) or passes a link straight through. */
-export function useShownMedia(m: Media | undefined, setId: string): ShownMedia | null {
-  const key = m ? (m.url ? `u:${m.url}` : `i:${setId}/${m.id}`) : '';
+export function useShownMedia(m: Media | undefined, ownerUid: string, setId: string): ShownMedia | null {
+  const key = m ? (m.url ? `u:${m.url}` : `i:${ownerUid}/${setId}/${m.id}`) : '';
   const [shown, setShown] = useState<ShownMedia | null>(() => (key ? cache.get(key) ?? null : null));
   useEffect(() => {
     if (!m || !key) return setShown(null);
     if (cache.has(key)) return setShown(cache.get(key)!);
     setShown(null);
     let alive = true;
-    resolveMedia(m, auth.currentUser!.uid, setId).then((r) => {
+    resolveMedia(m, ownerUid, setId).then((r) => {
       cache.set(key, r);
       if (alive) setShown(r);
     });
