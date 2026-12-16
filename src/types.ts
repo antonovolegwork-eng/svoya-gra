@@ -1,9 +1,28 @@
 export const VALUES = [200, 400, 600, 800, 1000] as const;
 export const CATEGORY_COUNT = 6;
 
+/**
+ * A photo or video attached to a question or an answer.
+ * - uploaded photo: { kind: 'image', id }  → the picture lives at media/{owner}/{setId}/{id}
+ * - link:           { kind: 'image' | 'video', url }
+ */
+export interface Media {
+  kind: 'image' | 'video';
+  id?: string;
+  url?: string;
+}
+
+/** Media ready to display: `src` is a web address or an embedded picture (data: URL). */
+export interface ShownMedia {
+  kind: 'image' | 'video';
+  src: string;
+}
+
 export interface Question {
   question: string;
   answer: string;
+  qMedia?: Media; // shown with the question
+  aMedia?: Media; // shown when the answer is revealed
 }
 
 export interface Category {
@@ -38,8 +57,10 @@ export interface RoomState {
   cat?: number;
   q?: number;
   text?: string;
+  media?: ShownMedia; // question photo/video
   value?: number;
   answer?: string; // only filled in during "reveal"
+  answerMedia?: ShownMedia; // only filled in during "reveal"
   deadline?: number; // server time (ms) when the current timer ends
   answeringUid?: string;
   lockedOut?: Record<string, boolean>; // players who already answered wrong
@@ -67,5 +88,6 @@ export interface Room {
 /** Private copy of the questions + answers; readable only by the host. */
 export interface RoomSecrets {
   hostUid: string;
+  setId?: string; // where uploaded photos live: media/{hostUid}/{setId}
   categories: Category[];
 }

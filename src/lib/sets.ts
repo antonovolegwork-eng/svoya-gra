@@ -1,6 +1,28 @@
-import { push, ref, remove, set } from 'firebase/database';
+import { get, push, ref, remove, set } from 'firebase/database';
 import { auth, db } from '../firebase';
-import { CATEGORY_COUNT, VALUES, type Category, type Question, type QuestionSet } from '../types';
+import { CATEGORY_COUNT, VALUES, type Category, type Media, type Question, type QuestionSet } from '../types';
+import { deleteAllSetMedia, uploadImage } from './media';
+
+/** In exported .json files an uploaded photo travels inside the file as `data`. */
+type PortableMedia = Media & { data?: string };
+
+function normalizeMedia(raw: unknown): PortableMedia | undefined {
+  const m = raw as Partial<PortableMedia> | null | undefined;
+  if (!m || (m.kind !== 'image' && m.kind !== 'video')) return undefined;
+  if (typeof m.url === 'string' && /^https?:\/\//i.test(m.url)) return { kind: m.kind, url: m.url };
+  if (typeof m.id === 'string' && /^[\w-]+$/.test(m.id)) return { kind: 'image', id: m.id };
+  if (typeof m.data === 'string' && m.data.startsWith('data:image/')) return { kind: 'image', data: m.data };
+  return undefined;
+}
+
+/** Calls fn for every attached photo/video slot in the set. */
+function eachMedia(s: QuestionSet, fn: (q: Question, key: 'qMedia' | 'aMedia') => void) {
+  for (const c of s.categories)
+    for (const q of c.questions) {
+      if (q.qMedia) fn(q, 'qMedia');
+      if (q.aMedia) fn(q, 'aMedia');
+    }
+}
 
 export function emptySet(): QuestionSet {
   return {
@@ -26,10 +48,17 @@ export function normalizeSet(raw: unknown): QuestionSet {
       const qs = (Array.isArray(c.questions) ? c.questions : Object.values(c.questions ?? {})) as Partial<Question>[];
       return {
         name: typeof c.name === 'string' ? c.name : emptyCat.name,
-        questions: emptyCat.questions.map((_, qi) => ({
-          question: String(qs[qi]?.question ?? ''),
-          answer: String(qs[qi]?.answer ?? ''),
-        })),
+        questions: emptyCat.questions.map((_, qi) => {
+          const q: Question = {
+            question: String(qs[qi]?.question ?? ''),
+            answer: String(qs[qi]?.answer ?? ''),
+          };
+          const qMedia = normalizeMedia(qs[qi]?.qMedia);
+          const aMedia = normalizeMedia(qs[qi]?.aMedia);
+          if (qMedia) q.qMedia = qMedia;
+          if (aMedia) q.aMedia = aMedia;
+          return q;
+        }),
       };
     }),
   };
@@ -49,25 +78,55 @@ export async function saveSet(id: string, data: QuestionSet): Promise<void> {
   await set(ref(db, `${setsPath()}/${id}`), { ...normalizeSet(data), updatedAt: Date.now() });
 }
 
+/** Creates a new set. Photos embedded in an imported file are uploaded into the new set. */
 export async function createSet(data: QuestionSet): Promise<string> {
   const newRef = push(ref(db, setsPath()));
-  await set(newRef, { ...normalizeSet(data), updatedAt: Date.now() });
-  return newRef.key!;
+  const setId = newRef.key!;
+  const clean = normalizeSet(data);
+  const uploads: Promise<void>[] = [];
+  eachMedia(clean, (q, key) => {
+    const m = q[key] as PortableMedia;
+    if (m.data) {
+      const dataUrl = m.data;
+      uploads.push(uploadImage(setId, dataUrl).then((id) => { q[key] = { kind: 'image', id }; }));
+    } else if (m.id) {
+      delete q[key]; // a photo id from another set/account can't be found here
+    }
+  });
+  await Promise.all(uploads);
+  await set(newRef, { ...clean, updatedAt: Date.now() });
+  return setId;
 }
 
 export async function deleteSet(id: string): Promise<void> {
   await remove(ref(db, `${setsPath()}/${id}`));
+  await deleteAllSetMedia(id);
 }
+
+export const hasQuestion = (q: Question) => Boolean(q.question.trim() || q.qMedia);
+export const hasAnswer = (q: Question) => Boolean(q.answer.trim() || q.aMedia);
 
 export function countFilled(s: QuestionSet): number {
-  return s.categories.reduce(
-    (n, c) => n + c.questions.filter((q) => q.question.trim() && q.answer.trim()).length,
-    0,
-  );
+  return s.categories.reduce((n, c) => n + c.questions.filter((q) => hasQuestion(q) && hasAnswer(q)).length, 0);
 }
 
-export function downloadSet(s: QuestionSet) {
-  const blob = new Blob([JSON.stringify(normalizeSet(s), null, 2)], { type: 'application/json' });
+/** Downloads the set as a .json file, with uploaded photos packed inside it. */
+export async function downloadSet(id: string, s: QuestionSet) {
+  const copy = normalizeSet(s);
+  const reads: Promise<void>[] = [];
+  eachMedia(copy, (q, key) => {
+    const m = q[key]!;
+    if (m.id) {
+      reads.push(
+        get(ref(db, `media/${uid()}/${id}/${m.id}`)).then((snap) => {
+          if (snap.exists()) q[key] = { kind: 'image', data: snap.val() } as PortableMedia;
+          else delete q[key];
+        }),
+      );
+    }
+  });
+  await Promise.all(reads);
+  const blob = new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${s.title.replace(/[^\p{L}\p{N}]+/gu, '_') || 'svoya-gra'}.json`;

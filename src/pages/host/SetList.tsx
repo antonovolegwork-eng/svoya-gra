@@ -72,7 +72,7 @@ export function SetList() {
             <div className="row wrap">
               <button className="btn primary" onClick={() => navigate(`/host/sets/${id}`)}>Редагувати</button>
               <button className="btn" onClick={() => navigate(`/host/play?set=${id}`)}>Грати</button>
-              <button className="btn" onClick={() => downloadSet(s)}>Експорт</button>
+              <button className="btn" onClick={() => downloadSet(id, s).catch((e: Error) => alert(`Не вдалося експортувати: ${e.message}`))}>Експорт</button>
               <button
                 className="btn danger"
                 onClick={() => confirm(`Видалити «${s.title}»?`) && deleteSet(id)}

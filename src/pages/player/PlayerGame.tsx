@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Board } from '../../components/Board';
+import { MediaView } from '../../components/MediaView';
 import { Scoreboard } from '../../components/Scoreboard';
 import { TimerBar } from '../../components/TimerBar';
 import { useDbValue, useServerNow } from '../../hooks/useDb';
@@ -98,7 +99,8 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
           <div className="q-meta">
             {room.board[s.cat ?? 0]?.name} · <strong>{s.value}</strong>
           </div>
-          <div className="q-text">{s.text}</div>
+          {s.text && <div className="q-text">{s.text}</div>}
+          {!(s.phase === 'reveal' && s.answerMedia) && <MediaView media={s.media} />}
           {s.phase === 'buzzing' && (
             <TimerBar deadline={s.deadline} totalSeconds={room.settings.buzzSeconds} label="Час на кнопку" />
           )}
@@ -107,7 +109,8 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
           )}
           {s.phase === 'reveal' && (
             <>
-              <div className="reveal-answer">Відповідь: {s.answer}</div>
+              {s.answer && <div className="reveal-answer">Відповідь: {s.answer}</div>}
+              <MediaView media={s.answerMedia} />
               {s.resultUid && <p className="center-text">✅ {nameOf(s.resultUid)} +{s.value}</p>}
             </>
           )}

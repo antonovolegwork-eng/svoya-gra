@@ -11,7 +11,9 @@ import {
 } from 'firebase/database';
 import { auth, db } from '../firebase';
 import { serverNow } from '../hooks/useDb';
-import type { QuestionSet, Room, RoomSecrets, RoomState } from '../types';
+import type { QuestionSet, Room, RoomSecrets, RoomState, ShownMedia } from '../types';
+import { resolveMedia } from './media';
+import { hasQuestion } from './sets';
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I / O to avoid confusion with 1 / 0
 
@@ -33,6 +35,7 @@ export const cellKey = (cat: number, q: number) => `${cat}_${q}`;
 
 export async function createRoom(
   qs: QuestionSet,
+  setId: string,
   settings: Room['settings'],
 ): Promise<string> {
   const hostUid = myUid();
@@ -46,11 +49,11 @@ export async function createRoom(
       settings,
       board: qs.categories.map((c) => ({
         name: c.name,
-        available: c.questions.map((q) => Boolean(q.question.trim())),
+        available: c.questions.map(hasQuestion),
       })),
       state: { phase: 'lobby' },
     };
-    const secrets: RoomSecrets = { hostUid, categories: qs.categories };
+    const secrets: RoomSecrets = { hostUid, setId, categories: qs.categories };
     await set(ref(db, `rooms/${code}`), room);
     await set(ref(db, `roomSecrets/${code}`), secrets);
     localStorage.setItem('svoya-gra:hostRoom', code);
@@ -63,12 +66,18 @@ export function hostSetState(code: string, state: RoomState) {
   return set(ref(db, `rooms/${code}/state`), state);
 }
 
+/** The question's photo/video, made readable for the players (uploaded photos are copied in). */
+function secretMedia(secrets: RoomSecrets, cat: number, q: number, which: 'qMedia' | 'aMedia'): Promise<ShownMedia | null> {
+  const m = secrets.categories[cat]?.questions[q]?.[which];
+  return resolveMedia(m, secrets.hostUid, secrets.setId).catch(() => null);
+}
+
 export async function hostOpenQuestion(code: string, secrets: RoomSecrets, cat: number, q: number, value: number) {
   const question = secrets.categories[cat].questions[q];
-  await update(ref(db, `rooms/${code}`), {
-    buzz: null,
-    state: { phase: 'question', cat, q, value, text: question.question },
-  });
+  const media = await secretMedia(secrets, cat, q, 'qMedia');
+  const state: RoomState = { phase: 'question', cat, q, value, text: question.question };
+  if (media) state.media = media;
+  await update(ref(db, `rooms/${code}`), { buzz: null, state });
 }
 
 export function hostOpenBuzzers(code: string, room: Room) {
@@ -92,13 +101,15 @@ function clean<T extends object>(obj: T): T {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== null && v !== undefined)) as T;
 }
 
-function revealUpdates(room: Room, secrets: RoomSecrets, extra: Partial<RoomState> = {}) {
+async function revealUpdates(room: Room, secrets: RoomSecrets, extra: Partial<RoomState> = {}) {
   const { cat, q } = room.state;
   if (cat === undefined || q === undefined) return {};
+  const answerMedia = await secretMedia(secrets, cat, q, 'aMedia');
   const state: RoomState = clean({
     ...room.state,
     phase: 'reveal',
-    answer: secrets.categories[cat]?.questions[q]?.answer || '—',
+    answer: secrets.categories[cat]?.questions[q]?.answer || (answerMedia ? '' : '—'),
+    answerMedia: answerMedia ?? undefined,
     deadline: undefined,
     answeringUid: undefined,
     ...extra,
@@ -107,22 +118,22 @@ function revealUpdates(room: Room, secrets: RoomSecrets, extra: Partial<RoomStat
 }
 
 /** Shows the answer to everyone and marks the cell as used (time up / nobody knew / skip). */
-export function hostReveal(code: string, room: Room, secrets: RoomSecrets, extra: Partial<RoomState> = {}) {
-  return update(ref(db, `rooms/${code}`), revealUpdates(room, secrets, extra));
+export async function hostReveal(code: string, room: Room, secrets: RoomSecrets, extra: Partial<RoomState> = {}) {
+  return update(ref(db, `rooms/${code}`), await revealUpdates(room, secrets, extra));
 }
 
-export function hostMarkCorrect(code: string, room: Room, secrets: RoomSecrets) {
+export async function hostMarkCorrect(code: string, room: Room, secrets: RoomSecrets) {
   const uid = room.state.answeringUid;
-  if (!uid) return Promise.resolve();
+  if (!uid) return;
   return update(ref(db, `rooms/${code}`), {
     [`players/${uid}/score`]: increment(room.state.value ?? 0),
-    ...revealUpdates(room, secrets, { resultUid: uid }),
+    ...(await revealUpdates(room, secrets, { resultUid: uid })),
   });
 }
 
-export function hostMarkWrong(code: string, room: Room, secrets: RoomSecrets) {
+export async function hostMarkWrong(code: string, room: Room, secrets: RoomSecrets) {
   const uid = room.state.answeringUid;
-  if (!uid) return Promise.resolve();
+  if (!uid) return;
   const lockedOut = { ...(room.state.lockedOut ?? {}), [uid]: true };
   const scoreUpdate = { [`players/${uid}/score`]: increment(-(room.state.value ?? 0)) };
   // Anyone left who can still buzz?
@@ -132,7 +143,7 @@ export function hostMarkWrong(code: string, room: Room, secrets: RoomSecrets) {
   if (!stillCanBuzz) {
     return update(ref(db, `rooms/${code}`), {
       ...scoreUpdate,
-      ...revealUpdates({ ...room, state: { ...room.state, lockedOut } }, secrets),
+      ...(await revealUpdates({ ...room, state: { ...room.state, lockedOut } }, secrets)),
     });
   }
   // Re-open the buzzers for the others with a fresh buzz timer.

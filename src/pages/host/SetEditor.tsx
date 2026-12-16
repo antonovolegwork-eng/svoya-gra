@@ -1,19 +1,40 @@
 import { get, ref } from 'firebase/database';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { MediaPicker } from '../../components/MediaPicker';
 import { db } from '../../firebase';
+import { deleteImages } from '../../lib/media';
 import { navigate } from '../../lib/router';
-import { countFilled, normalizeSet, saveSet, setsPath } from '../../lib/sets';
+import { countFilled, hasAnswer, hasQuestion, normalizeSet, saveSet, setsPath } from '../../lib/sets';
 import { VALUES, type QuestionSet } from '../../types';
+
+/** Ids of uploaded photos used by the set. */
+function photoIds(s: QuestionSet | null | undefined): Set<string> {
+  const ids = new Set<string>();
+  s?.categories.forEach((c) =>
+    c.questions.forEach((q) => {
+      if (q.qMedia?.id) ids.add(q.qMedia.id);
+      if (q.aMedia?.id) ids.add(q.aMedia.id);
+    }),
+  );
+  return ids;
+}
 
 export function SetEditor({ id }: { id: string }) {
   const [data, setData] = useState<QuestionSet | null | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [openCat, setOpenCat] = useState(0);
+  // Photo bookkeeping, so removed or never-saved photos don't pile up in the database.
+  const savedIds = useRef(new Set<string>()); // photos in the last saved version
+  const uploadedIds = useRef(new Set<string>()); // photos uploaded while editing
 
   // Load once (not live) so typing is never overwritten.
   useEffect(() => {
-    get(ref(db, `${setsPath()}/${id}`)).then((snap) => setData(snap.exists() ? normalizeSet(snap.val()) : null));
+    get(ref(db, `${setsPath()}/${id}`)).then((snap) => {
+      const loaded = snap.exists() ? normalizeSet(snap.val()) : null;
+      savedIds.current = photoIds(loaded);
+      setData(loaded);
+    });
   }, [id]);
 
   // Warn before closing the tab with unsaved changes.
@@ -27,10 +48,13 @@ export function SetEditor({ id }: { id: string }) {
   if (data === undefined) return <p className="muted">Завантаження…</p>;
   if (data === null) return <div className="card">Набір не знайдено. <a href="#/host">Назад</a></div>;
 
+  // Functional update: safe even when called after a slow photo upload finishes.
   const edit = (fn: (d: QuestionSet) => void) => {
-    const copy: QuestionSet = structuredClone(data);
-    fn(copy);
-    setData(copy);
+    setData((prev) => {
+      const copy: QuestionSet = structuredClone(prev!);
+      fn(copy);
+      return copy;
+    });
     setDirty(true);
   };
 
@@ -38,6 +62,11 @@ export function SetEditor({ id }: { id: string }) {
     setSaving(true);
     try {
       await saveSet(id, data);
+      const nowUsed = photoIds(data);
+      const unused = [...savedIds.current, ...uploadedIds.current].filter((pid) => !nowUsed.has(pid));
+      savedIds.current = nowUsed;
+      uploadedIds.current = new Set();
+      await deleteImages(id, unused).catch(() => {});
       setDirty(false);
     } catch (e) {
       alert(`Не вдалося зберегти: ${(e as Error).message}`);
@@ -47,7 +76,10 @@ export function SetEditor({ id }: { id: string }) {
   };
 
   const back = () => {
-    if (!dirty || confirm('Є незбережені зміни. Вийти без збереження?')) navigate('/host');
+    if (dirty && !confirm('Є незбережені зміни. Вийти без збереження?')) return;
+    const neverSaved = [...uploadedIds.current].filter((pid) => !savedIds.current.has(pid));
+    if (neverSaved.length) deleteImages(id, neverSaved).catch(() => {});
+    navigate('/host');
   };
 
   return (
@@ -70,7 +102,7 @@ export function SetEditor({ id }: { id: string }) {
           <button key={ci} className={`tab ${openCat === ci ? 'active' : ''}`} onClick={() => setOpenCat(ci)}>
             {c.name || `Категорія ${ci + 1}`}
             <span className="tab-count">
-              {c.questions.filter((q) => q.question.trim() && q.answer.trim()).length}/5
+              {c.questions.filter((q) => hasQuestion(q) && hasAnswer(q)).length}/5
             </span>
           </button>
         ))}
@@ -92,27 +124,52 @@ export function SetEditor({ id }: { id: string }) {
             {c.questions.map((q, qi) => (
               <div key={qi} className="q-row">
                 <div className="q-value">{VALUES[qi]}</div>
-                <label className="field grow">
-                  <span>Питання</span>
+                <div className="field grow">
+                  <label htmlFor={`q-${ci}-${qi}`}>Питання</label>
                   <textarea
+                    id={`q-${ci}-${qi}`}
                     rows={2}
                     value={q.question}
                     onChange={(e) => edit((d) => { d.categories[ci].questions[qi].question = e.target.value; })}
                   />
-                </label>
-                <label className="field answer">
-                  <span>Відповідь</span>
+                  <MediaPicker
+                    key={`qm-${ci}-${qi}`}
+                    setId={id}
+                    value={q.qMedia}
+                    onUploaded={(pid) => uploadedIds.current.add(pid)}
+                    onChange={(m) => edit((d) => {
+                      const target = d.categories[ci].questions[qi];
+                      if (m) target.qMedia = m; else delete target.qMedia;
+                    })}
+                  />
+                </div>
+                <div className="field answer">
+                  <label htmlFor={`a-${ci}-${qi}`}>Відповідь</label>
                   <input
+                    id={`a-${ci}-${qi}`}
                     value={q.answer}
                     onChange={(e) => edit((d) => { d.categories[ci].questions[qi].answer = e.target.value; })}
                   />
-                </label>
+                  <MediaPicker
+                    key={`am-${ci}-${qi}`}
+                    setId={id}
+                    value={q.aMedia}
+                    onUploaded={(pid) => uploadedIds.current.add(pid)}
+                    onChange={(m) => edit((d) => {
+                      const target = d.categories[ci].questions[qi];
+                      if (m) target.aMedia = m; else delete target.aMedia;
+                    })}
+                  />
+                </div>
               </div>
             ))}
           </div>
         );
       })()}
-      <p className="muted small">Порожні питання просто не з'являться на табло.</p>
+      <p className="muted small">
+        Порожні питання просто не з'являться на табло. Фото зменшуються автоматично. Відео додавайте посиланням
+        (YouTube, можна з часом початку, напр. <code>?t=45</code>, або пряме посилання на .mp4).
+      </p>
     </div>
   );
 }

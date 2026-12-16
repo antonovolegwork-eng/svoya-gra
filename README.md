@@ -2,7 +2,7 @@
 
 A Jeopardy-style quiz game for a group. The **host** runs the game on a laptop or TV, and **players** join from their phones with a 4-letter room code and press a big buzzer.
 
-- **Host → Створення (Create):** make question sets: 6 categories × 5 questions (200–1000). Includes a demo set and JSON import/export.
+- **Host → Створення (Create):** make question sets: 6 categories × 5 questions (200–1000), each question and answer with optional **photo or video**. Includes a demo set and JSON import/export.
 - **Host → Гра (Play):** create a room, see players join live, open questions, run the buzz and answer timers, and mark answers **+ Правильно** or **− Неправильно**.
 - **Player:** enter the room code and a name, then see the question, the timer, the scores and a big buzzer (the space bar works too).
 
@@ -105,6 +105,7 @@ From now on, every change merged into `main` on GitHub is published automaticall
 - If a score is wrong, the host can click it in the sidebar and type the correct number.
 - If the host refreshes the page, go to **Гра → Повернутися** to get back into the room. Players who refresh rejoin automatically.
 - Question sets are tied to the browser you made them in (that's how anonymous sign-in works). Use **Експорт** to save a `.json` backup, and **Імпорт .json** to load it in another browser or on another computer.
+- **Photos and videos:** under each question and answer, click **📷 Фото** to upload a picture (it's shrunk automatically and stored for free in the database), or **🔗 Посилання** to paste a link. A YouTube link (you can add a start time like `?t=45`) or a link to an `.mp4` file becomes a video player; any other link is shown as a picture. The question's media appears for everyone when the question opens, and the answer's media appears when the answer is revealed. Before that, only the host sees a small preview of it.
 - Each question has two timers: the buzz timer (default 10 s, how long players have to press) and the answer timer (default 15 s). When the answer timer runs out, the host still decides with + or −.
 
 ---
@@ -116,6 +117,7 @@ From now on, every change merged into `main` on GitHub is published automaticall
 | "Firebase ще не налаштовано" | The environment variables are missing. In Vercel open **Settings → Environment Variables**, check the 5 keys, then **Deployments → ⋯ → Redeploy**. |
 | "Анонімний вхід вимкнено" | Redo Step 2. |
 | "Permission denied" / "Помилка доступу" | The rules weren't published. Redo Step 3, steps 4–6. |
+| Photo upload fails with "Permission denied" | The rules are from an older version. Paste the latest [`database.rules.json`](database.rules.json) into Realtime Database → Rules and click **Publish**. |
 | Stuck on "Підключення…" | `VITE_FIREBASE_DATABASE_URL` is wrong. Copy it again from Realtime Database → Data. |
 | "Кімнату з таким кодом не знайдено" | Check the code, or the host closed the room. |
 
@@ -154,6 +156,7 @@ database.rules.json      Firebase security rules (paste into the console)
 src/firebase.ts          Firebase connection (reads VITE_FIREBASE_* variables)
 src/types.ts             Data shapes for sets, rooms and players
 src/lib/sets.ts          Saving/loading question sets, demo set, import/export
+src/lib/media.ts         Photo shrinking/storage, YouTube & video link handling
 src/lib/room.ts          Game actions: create/join room, buzz, open question, score
 src/pages/host/          Create mode (SetList, SetEditor) and Play mode (PlaySetup, HostGame)
 src/pages/player/        Join screen and the player game screen with the buzzer

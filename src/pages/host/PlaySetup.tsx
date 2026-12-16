@@ -26,7 +26,7 @@ export function PlaySetup() {
     if (!chosen) return;
     setBusy(true);
     try {
-      const code = await createRoom(chosen, {
+      const code = await createRoom(chosen, chosenId, {
         buzzSeconds: clamp(buzzSeconds, 3, 60),
         answerSeconds: clamp(answerSeconds, 3, 120),
       });
