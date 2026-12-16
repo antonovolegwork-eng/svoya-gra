@@ -31,6 +31,12 @@ function myUid(): string {
 
 export const cellKey = (cat: number, q: number) => `${cat}_${q}`;
 
+/** Long random secret for the phone-remote link (impossible to guess). */
+export function newPairCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(15));
+  return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('');
+}
+
 // ───────────────────────── Host ─────────────────────────
 
 export async function createRoom(
@@ -53,7 +59,7 @@ export async function createRoom(
       })),
       state: { phase: 'lobby' },
     };
-    const secrets: RoomSecrets = { hostUid, setId, categories: qs.categories };
+    const secrets: RoomSecrets = { hostUid, setId, pairCode: newPairCode(), categories: qs.categories };
     await set(ref(db, `rooms/${code}`), room);
     await set(ref(db, `roomSecrets/${code}`), secrets);
     localStorage.setItem('svoya-gra:hostRoom', code);
@@ -169,9 +175,23 @@ export function hostKick(code: string, uid: string) {
   return remove(ref(db, `rooms/${code}/players/${uid}`));
 }
 
+/** Makes sure an older room has a pairing secret, and returns it. */
+export async function ensurePairCode(code: string, secrets: RoomSecrets): Promise<string> {
+  if (secrets.pairCode) return secrets.pairCode;
+  const pairCode = newPairCode();
+  await update(ref(db, `roomSecrets/${code}`), { pairCode });
+  return pairCode;
+}
+
+/** Called on the host's phone: proves it holds the pairing secret from the QR code. */
+export function claimRemote(code: string, pairKey: string) {
+  return set(ref(db, `roomControllers/${code}/${myUid()}`), pairKey);
+}
+
 export async function hostDeleteRoom(code: string) {
   await remove(ref(db, `roomSecrets/${code}`));
   await remove(ref(db, `rooms/${code}`));
+  await remove(ref(db, `roomControllers/${code}`)).catch(() => {});
   localStorage.removeItem('svoya-gra:hostRoom');
 }
 

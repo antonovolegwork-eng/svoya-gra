@@ -1,7 +1,7 @@
 import { onAuthStateChanged, signInAnonymously, type User } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 import { auth, isConfigured } from './firebase';
-import { navigate, useRoute } from './lib/router';
+import { hashParam, navigate, useRoute } from './lib/router';
 import { HostGame } from './pages/host/HostGame';
 import { PlaySetup } from './pages/host/PlaySetup';
 import { SetEditor } from './pages/host/SetEditor';
@@ -38,6 +38,8 @@ export function App() {
   if (section === 'host' && a === 'sets' && b) page = <SetEditor id={b} />;
   else if (section === 'host' && a === 'play') page = <PlaySetup />;
   else if (section === 'host' && a === 'room' && b) page = <HostGame code={b.toUpperCase()} />;
+  else if (section === 'host' && a === 'panel' && b)
+    page = <HostGame code={b.toUpperCase()} mode="panel" pairKey={hashParam('k')} />;
   else if (section === 'host') page = <SetList />;
   else if (section === 'join') page = <Join initialCode={a} />;
   else if (section === 'play' && a) page = <PlayerGame code={a.toUpperCase()} uid={user.uid} />;
@@ -49,8 +51,8 @@ export function App() {
         <a className="logo" href="#/">Своя гра</a>
         {section === 'host' && (
           <nav>
-            <a className={a !== 'play' && a !== 'room' ? 'active' : ''} href="#/host">Створення</a>
-            <a className={a === 'play' || a === 'room' ? 'active' : ''} href="#/host/play">Гра</a>
+            <a className={!['play', 'room', 'panel'].includes(a) ? 'active' : ''} href="#/host">Створення</a>
+            <a className={['play', 'room', 'panel'].includes(a) ? 'active' : ''} href="#/host/play">Гра</a>
           </nav>
         )}
       </header>

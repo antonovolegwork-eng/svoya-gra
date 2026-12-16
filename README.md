@@ -3,7 +3,7 @@
 A Jeopardy-style quiz game for a group. The **host** runs the game on a laptop or TV, and **players** join from their phones with a 4-letter room code and press a big buzzer.
 
 - **Host → Створення (Create):** make question sets: 6 categories × 5 questions (200–1000), each question and answer with optional **photo or video**. Includes a demo set and JSON import/export.
-- **Host → Гра (Play):** create a room, see players join live, open questions, run the buzz and answer timers, and mark answers **+ Правильно** or **− Неправильно**.
+- **Host → Гра (Play):** create a room, see players join live, open questions, run the buzz and answer timers, and mark answers **+ Правильно** or **− Неправильно**. The host's main screen never shows answers, so you can share it on a call or a TV; the answers are in the **🎛 Пульт ведучого** (host control panel), in a separate window or on your phone.
 - **Player:** enter the room code and a name, then see the question, the timer, the scores and a big buzzer (the space bar works too).
 
 Built with React + Vite + TypeScript, Firebase Realtime Database with anonymous sign-in, and hosted on Vercel.
@@ -99,6 +99,15 @@ From now on, every change merged into `main` on GitHub is published automaticall
 4. Host: **Почати гру** → click a cell on the board → read the question aloud → **Відкрити кнопки**.
 5. The first player to press the buzzer answers out loud. The host clicks **+ Правильно** (they gain the points) or **− Неправильно** (they lose the points, and the buzzers reopen for everyone else).
 6. If the buzz timer runs out with nobody pressing, the answer is shown automatically. Click **До табло** to return to the board, and **Завершити гру** to show the final standings.
+
+**Sharing your screen: the host control panel (🎛 Пульт ведучого)**
+
+The main host screen never shows the answers, so it's safe to share with players. To see the answers, use the control panel from the right-hand sidebar:
+
+- **🪟 Відкрити в окремому вікні:** opens the panel in a separate window on your computer. Only use this if you share just the game tab or window, not your whole screen.
+- **📱 Пульт на телефоні:** shows a QR code. Scan it with your phone camera and the panel opens on your phone. This is the safest option, and you can run the whole game from your phone. ⚠ Don't let players see the QR code, because it unlocks the answers. Open it and hide it again before you start sharing.
+
+The panel shows the answer (with its photo or video) and has all the same buttons: picking questions, opening the buzzers, + / −, and so on. Keep the main host screen open during the game, because it's the one that runs the timers.
 
 **Tips**
 

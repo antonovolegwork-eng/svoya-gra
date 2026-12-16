@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import QRCode from 'qrcode';
+import { useEffect, useRef, useState } from 'react';
 import { Board } from '../../components/Board';
 import { useShownMedia } from '../../components/MediaPicker';
 import { MediaView } from '../../components/MediaView';
@@ -7,6 +8,8 @@ import { TimerBar } from '../../components/TimerBar';
 import { auth } from '../../firebase';
 import { serverNow, useDbValue, useServerNow } from '../../hooks/useDb';
 import {
+  claimRemote,
+  ensurePairCode,
   hostAcceptBuzz,
   hostClearBuzz,
   hostDeleteRoom,
@@ -22,16 +25,41 @@ import {
 import { navigate } from '../../lib/router';
 import { VALUES, type Media, type Room, type RoomSecrets } from '../../types';
 
-export function HostGame({ code }: { code: string }) {
-  const { value: room, error } = useDbValue<Room>(`rooms/${code}`);
-  const { value: secrets } = useDbValue<RoomSecrets>(`roomSecrets/${code}`);
+/**
+ * mode "screen": the big screen you share with players. It never shows answers.
+ * mode "panel":  the host's control panel ("пульт"), in a separate window or on the host's phone. Shows answers.
+ */
+export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mode?: 'screen' | 'panel'; pairKey?: string | null }) {
+  const isPanel = mode === 'panel';
+  const [ready, setReady] = useState(!pairKey);
+  const [pairError, setPairError] = useState('');
 
-  useHostReferee(code, room ?? null, secrets ?? null);
+  // Phone remote: first prove we have the secret from the QR code, then read the answers.
+  useEffect(() => {
+    if (!pairKey) return;
+    claimRemote(code, pairKey)
+      .then(() => setReady(true))
+      .catch((e: Error) => setPairError(e.message));
+  }, [code, pairKey]);
+
+  const { value: room, error } = useDbValue<Room>(`rooms/${code}`);
+  const { value: secrets, error: secretsError } = useDbValue<RoomSecrets>(ready ? `roomSecrets/${code}` : null);
+  const isHost = Boolean(room && room.hostUid === auth.currentUser?.uid);
+
+  // Only the shared screen acts as referee, so two open host windows never both do it.
+  useHostReferee(code, room ?? null, secrets ?? null, !isPanel);
 
   if (error) return <div className="card error">Помилка: {error.message}</div>;
-  if (room === undefined || secrets === undefined) return <p className="muted">Завантаження…</p>;
+  if (pairError || (secretsError && isPanel))
+    return (
+      <div className="card stack narrow">
+        <h3>Немає доступу до пульта</h3>
+        <p>Відскануйте QR-код ще раз з екрана ведучого (кнопка «📱 Пульт на телефоні»).</p>
+      </div>
+    );
+  if (room === undefined || (ready && secrets === undefined && !secretsError)) return <p className="muted">Завантаження…</p>;
   if (room === null) return <div className="card">Кімнату {code} не знайдено. <a href="#/host/play">Нова гра</a></div>;
-  if (room.hostUid !== auth.currentUser?.uid || !secrets)
+  if (!secrets || (!isPanel && !isHost))
     return <div className="card">Ви не ведучий цієї кімнати.</div>;
 
   const { state } = room;
@@ -104,11 +132,12 @@ export function HostGame({ code }: { code: string }) {
           {room.board[cat]?.name} · <strong>{state.value}</strong>
         </div>
         {state.text && <div className="q-text">{state.text}</div>}
-        {!(state.phase === 'reveal' && state.answerMedia) && <MediaView media={state.media} />}
-        {state.phase !== 'reveal' && (
+        {!(state.phase === 'reveal' && state.answerMedia) && <MediaView media={state.media} small={isPanel} />}
+        {isPanel && state.phase !== 'reveal' && (
           <div className="host-answer">
-            Відповідь (бачите лише ви): <strong>{hostAnswer || (hostQ?.aMedia ? '' : '—')}</strong>
-            <HostAnswerMedia media={hostQ?.aMedia} setId={secrets.setId} />
+            <div className="muted small">Відповідь (лише в пульті):</div>
+            <div className="panel-answer">{hostAnswer || (hostQ?.aMedia ? '' : '—')}</div>
+            <HostAnswerMedia media={hostQ?.aMedia} ownerUid={secrets.hostUid} setId={secrets.setId} />
           </div>
         )}
 
@@ -149,7 +178,7 @@ export function HostGame({ code }: { code: string }) {
         {state.phase === 'reveal' && (
           <>
             {state.answer && <div className="reveal-answer">Відповідь: {state.answer}</div>}
-            <MediaView media={state.answerMedia} />
+            <MediaView media={state.answerMedia} small={isPanel} />
             {state.resultUid && <p className="center-text">✅ {nameOf(state.resultUid)} отримує {state.value}</p>}
             {state.timeUp && <p className="center-text muted">Час вийшов.</p>}
             <div className="row center">
@@ -164,10 +193,10 @@ export function HostGame({ code }: { code: string }) {
   }
 
   return (
-    <div className="game-layout">
+    <div className={`game-layout ${isPanel ? 'panel' : ''}`}>
       <section className="game-main">
         <div className="row between wrap">
-          <h2>{room.title}</h2>
+          <h2>{isPanel ? '🎛 Пульт ведучого' : room.title}</h2>
           <span className="code-chip">Кімната: <strong>{code}</strong></span>
         </div>
         {main}
@@ -176,16 +205,56 @@ export function HostGame({ code }: { code: string }) {
         <h3>Гравці</h3>
         <Scoreboard room={room} onEditScore={editScore} onKick={state.phase === 'lobby' ? kick : undefined} />
         <p className="muted small">Натисніть на рахунок, щоб виправити його вручну.</p>
-        <hr />
-        <button className="btn danger small" onClick={closeRoom}>Закрити кімнату</button>
+        {!isPanel && (
+          <>
+            <hr />
+            <RemoteLauncher code={code} secrets={secrets} />
+            <hr />
+            <button className="btn danger small" onClick={closeRoom}>Закрити кімнату</button>
+          </>
+        )}
       </aside>
     </div>
   );
 }
 
-/** Small preview of the answer's photo/video, only on the host's screen. */
-function HostAnswerMedia({ media, setId }: { media?: Media; setId?: string }) {
-  const shown = useShownMedia(media, setId ?? '');
+/** Opens the host control panel (with answers) in a separate window or on the host's phone. */
+function RemoteLauncher({ code, secrets }: { code: string; secrets: RoomSecrets }) {
+  const [qr, setQr] = useState<{ img: string; link: string } | null>(null);
+
+  const openWindow = () =>
+    window.open(`#/host/panel/${code}`, `svoya-panel-${code}`, 'popup,width=520,height=900');
+
+  const showQr = async () => {
+    if (qr) return setQr(null);
+    const pairCode = await ensurePairCode(code, secrets);
+    const link = `${window.location.origin}/#/host/panel/${code}?k=${pairCode}`;
+    setQr({ img: await QRCode.toDataURL(link, { width: 240, margin: 1 }), link });
+  };
+
+  return (
+    <div className="stack remote">
+      <h3>🎛 Пульт ведучого</h3>
+      <p className="muted small">
+        Тут видно відповіді. Цей екран можна показувати гравцям: відповідей на ньому немає.
+      </p>
+      <button className="btn small" onClick={openWindow}>🪟 Відкрити в окремому вікні</button>
+      <button className="btn small" onClick={showQr}>{qr ? 'Сховати QR-код' : '📱 Пульт на телефоні'}</button>
+      {qr && (
+        <div className="qr-box">
+          <p className="warn small">⚠ Не показуйте цей код гравцям — він відкриває відповіді. Сховайте його перед трансляцією.</p>
+          <img src={qr.img} alt="QR" />
+          <p className="muted small">Відскануйте камерою телефона.</p>
+          <button className="btn small" onClick={() => navigator.clipboard?.writeText(qr.link)}>Копіювати посилання</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Small preview of the answer's photo/video, only in the host control panel. */
+function HostAnswerMedia({ media, ownerUid, setId }: { media?: Media; ownerUid: string; setId?: string }) {
+  const shown = useShownMedia(media, ownerUid, setId ?? '');
   return media ? <MediaView media={shown} small /> : null;
 }
 
@@ -221,14 +290,14 @@ export function FinalStandings({ room }: { room: Room }) {
  * The host's browser acts as the referee: it accepts the first buzz and
  * closes the buzzers when the buzz timer runs out.
  */
-function useHostReferee(code: string, room: Room | null, secrets: RoomSecrets | null) {
+function useHostReferee(code: string, room: Room | null, secrets: RoomSecrets | null, enabled: boolean) {
   const handled = useRef<string>('');
   const roomRef = useRef(room);
   roomRef.current = room;
 
   // First buzz during "buzzing" → that player answers.
   useEffect(() => {
-    if (!room || !secrets || room.hostUid !== auth.currentUser?.uid) return;
+    if (!enabled || !room || !secrets || room.hostUid !== auth.currentUser?.uid) return;
     const { phase } = room.state;
     if (room.buzz && phase === 'buzzing') {
       const key = `buzz:${room.buzz.uid}:${room.buzz.at}`;
@@ -238,11 +307,11 @@ function useHostReferee(code: string, room: Room | null, secrets: RoomSecrets | 
     } else if (room.buzz && phase !== 'answering') {
       hostClearBuzz(code); // leftover from an earlier question
     }
-  }, [code, room, secrets]);
+  }, [code, room, secrets, enabled]);
 
   // Buzz timer ran out with nobody pressing → reveal the answer.
   useEffect(() => {
-    if (!secrets) return;
+    if (!secrets || !enabled) return;
     const id = setInterval(() => {
       const r = roomRef.current;
       if (!r || r.hostUid !== auth.currentUser?.uid) return;
@@ -255,5 +324,5 @@ function useHostReferee(code: string, room: Room | null, secrets: RoomSecrets | 
       hostReveal(code, r, secrets, { timeUp: true });
     }, 250);
     return () => clearInterval(id);
-  }, [code, secrets]);
+  }, [code, secrets, enabled]);
 }

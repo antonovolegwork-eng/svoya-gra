@@ -89,5 +89,6 @@ export interface Room {
 export interface RoomSecrets {
   hostUid: string;
   setId?: string; // where uploaded photos live: media/{hostUid}/{setId}
+  pairCode?: string; // secret in the phone-remote link; lets the host's phone open the control panel
   categories: Category[];
 }
