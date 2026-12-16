@@ -36,6 +36,9 @@ export function SetEditor({ id }: { id: string }) {
   const [saving, setSaving] = useState(false);
   const [openCat, setOpenCat] = useState(0);
   const [round, setRound] = useState(0); // 0 = round 1, 1 = round 2
+  // Drag & drop of questions inside a category: which row is dragged, and over which row.
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
   // Photo bookkeeping, so removed or never-saved photos don't pile up in the database.
   const savedIds = useRef(new Set<string>()); // photos in the last saved version
   const uploadedIds = useRef(new Set<string>()); // photos uploaded while editing
@@ -62,6 +65,16 @@ export function SetEditor({ id }: { id: string }) {
 
   /** Categories of the round being edited. */
   const catsOf = (d: QuestionSet): Category[] => (round === 1 && d.round2 ? d.round2 : d.categories);
+
+  /** Moves a question to another position in its category; it takes that position's value. */
+  const moveQuestion = (ci: number, from: number, to: number) => {
+    if (from === to || to < 0 || to > 4) return;
+    edit((d) => {
+      const qs = catsOf(d)[ci].questions;
+      const [moved] = qs.splice(from, 1);
+      qs.splice(to, 0, moved);
+    });
+  };
 
   // Functional update: safe even when called after a slow photo upload finishes.
   const edit = (fn: (d: QuestionSet) => void) => {
@@ -174,8 +187,69 @@ export function SetEditor({ id }: { id: string }) {
               />
             </label>
             {c.questions.map((q, qi) => (
-              <div key={qi} className="q-row">
-                <div className="q-value">{ROUND_VALUES[round][qi]}</div>
+              <div
+                key={qi}
+                className={[
+                  'q-row',
+                  dragFrom === qi ? 'dragging' : '',
+                  dragOver === qi && dragFrom !== null && dragFrom !== qi
+                    ? dragFrom < qi ? 'drop-below' : 'drop-above'
+                    : '',
+                ].join(' ')}
+                onDragOver={(e) => {
+                  if (dragFrom === null) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOver !== qi) setDragOver(qi);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragFrom !== null) moveQuestion(ci, dragFrom, qi);
+                  setDragFrom(null);
+                  setDragOver(null);
+                }}
+              >
+                <div className="q-side">
+                  <div className="q-value">{ROUND_VALUES[round][qi]}</div>
+                  <div className="q-move">
+                    <span
+                      className="drag-handle"
+                      draggable
+                      title="Перетягніть, щоб змінити вартість питання"
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', String(qi));
+                        const rowEl = (e.currentTarget as HTMLElement).closest('.q-row');
+                        if (rowEl) e.dataTransfer.setDragImage(rowEl, 20, 20);
+                        setDragFrom(qi);
+                      }}
+                      onDragEnd={() => {
+                        setDragFrom(null);
+                        setDragOver(null);
+                      }}
+                    >
+                      ⠿
+                    </span>
+                    <button
+                      type="button"
+                      className="icon-btn move-btn"
+                      title="Вище (дешевше)"
+                      disabled={qi === 0}
+                      onClick={() => moveQuestion(ci, qi, qi - 1)}
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn move-btn"
+                      title="Нижче (дорожче)"
+                      disabled={qi === c.questions.length - 1}
+                      onClick={() => moveQuestion(ci, qi, qi + 1)}
+                    >
+                      ▼
+                    </button>
+                  </div>
+                </div>
                 <div className="field grow">
                   <label htmlFor={`q-${round}-${ci}-${qi}`}>Питання</label>
                   <textarea
@@ -220,7 +294,7 @@ export function SetEditor({ id }: { id: string }) {
         );
       })()}
       <p className="muted small">
-        Порожні питання просто не з'являться на табло. Фото зменшуються автоматично. Відео додавайте посиланням
+        Щоб змінити вартість питання, перетягніть його за ⠿ або натисніть ▲ ▼. Порожні питання просто не з'являться на табло. Фото зменшуються автоматично. Відео додавайте посиланням
         (YouTube, можна з часом початку, напр. <code>?t=45</code>, або пряме посилання на .mp4).
       </p>
     </div>

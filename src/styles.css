@@ -222,3 +222,18 @@ code { background: #0006; padding: 1px 6px; border-radius: 4px; }
 
 /* Keep the line breaks typed in questions and answers */
 .q-text, .reveal-answer, .panel-answer { white-space: pre-line; }
+
+/* Drag & drop questions in the editor */
+.q-row { border-radius: 10px; padding: 6px; margin: -6px; transition: background .1s; }
+.q-row.dragging { opacity: .4; }
+.q-row.drop-above { box-shadow: inset 0 3px 0 var(--gold); background: #ffd34d10; }
+.q-row.drop-below { box-shadow: inset 0 -3px 0 var(--gold); background: #ffd34d10; }
+.q-side { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 64px; }
+.q-side .q-value { width: auto; }
+.q-move { display: flex; align-items: center; gap: 2px; }
+.drag-handle { cursor: grab; font-size: 20px; color: var(--muted); padding: 0 4px; user-select: none; line-height: 1; }
+.drag-handle:active { cursor: grabbing; }
+.drag-handle:hover { color: var(--gold); }
+.move-btn { font-size: 11px; padding: 2px 4px; }
+.move-btn:hover:not(:disabled) { color: var(--gold); }
+.move-btn:disabled { opacity: .25; cursor: default; }

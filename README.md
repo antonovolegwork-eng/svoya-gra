@@ -109,6 +109,10 @@ The main host screen never shows the answers, so it's safe to share with players
 
 The panel shows the answer (with its photo or video) and has all the same buttons: picking questions, opening the buzzers, + / −, and so on. Keep the main host screen open during the game, because it's the one that runs the timers.
 
+**Changing a question's value**
+
+In the editor, drag a question by its **⠿** handle (under the points) and drop it on another row, or use the small **▲ ▼** buttons. The question moves there with its answer, photo or video, and takes that row's value. The other questions shift to make room.
+
 **Two rounds**
 
 - In the editor, click **+ Додати 2-й раунд** to add a second round with 6 more categories, worth double points (400–2000). Switch between the rounds with the **Раунд 1** / **Раунд 2** tabs. **Видалити 2-й раунд** removes it.
