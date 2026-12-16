@@ -6,6 +6,17 @@
         ".write": "auth != null && auth.uid === $uid"
       }
     },
+    "media": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "$setId": {
+          "$mediaId": {
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 3000000"
+          }
+        }
+      }
+    },
     "rooms": {
       "$code": {
         ".read": "auth != null",

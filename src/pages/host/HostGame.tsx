@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Board } from '../../components/Board';
+import { useShownMedia } from '../../components/MediaPicker';
+import { MediaView } from '../../components/MediaView';
 import { Scoreboard } from '../../components/Scoreboard';
 import { TimerBar } from '../../components/TimerBar';
 import { auth } from '../../firebase';
@@ -18,7 +20,7 @@ import {
   hostSetState,
 } from '../../lib/room';
 import { navigate } from '../../lib/router';
-import { VALUES, type Room, type RoomSecrets } from '../../types';
+import { VALUES, type Media, type Room, type RoomSecrets } from '../../types';
 
 export function HostGame({ code }: { code: string }) {
   const { value: room, error } = useDbValue<Room>(`rooms/${code}`);
@@ -94,15 +96,20 @@ export function HostGame({ code }: { code: string }) {
   } else {
     // question / buzzing / answering / reveal
     const cat = state.cat ?? 0;
-    const hostAnswer = secrets.categories[cat]?.questions[state.q ?? 0]?.answer;
+    const hostQ = secrets.categories[cat]?.questions[state.q ?? 0];
+    const hostAnswer = hostQ?.answer;
     main = (
       <div className="card stack question-card">
         <div className="q-meta">
           {room.board[cat]?.name} · <strong>{state.value}</strong>
         </div>
-        <div className="q-text">{state.text}</div>
+        {state.text && <div className="q-text">{state.text}</div>}
+        {!(state.phase === 'reveal' && state.answerMedia) && <MediaView media={state.media} />}
         {state.phase !== 'reveal' && (
-          <div className="host-answer">Відповідь (бачите лише ви): <strong>{hostAnswer || '—'}</strong></div>
+          <div className="host-answer">
+            Відповідь (бачите лише ви): <strong>{hostAnswer || (hostQ?.aMedia ? '' : '—')}</strong>
+            <HostAnswerMedia media={hostQ?.aMedia} setId={secrets.setId} />
+          </div>
         )}
 
         {state.phase === 'question' && (
@@ -141,7 +148,8 @@ export function HostGame({ code }: { code: string }) {
 
         {state.phase === 'reveal' && (
           <>
-            <div className="reveal-answer">Відповідь: {state.answer}</div>
+            {state.answer && <div className="reveal-answer">Відповідь: {state.answer}</div>}
+            <MediaView media={state.answerMedia} />
             {state.resultUid && <p className="center-text">✅ {nameOf(state.resultUid)} отримує {state.value}</p>}
             {state.timeUp && <p className="center-text muted">Час вийшов.</p>}
             <div className="row center">
@@ -173,6 +181,12 @@ export function HostGame({ code }: { code: string }) {
       </aside>
     </div>
   );
+}
+
+/** Small preview of the answer's photo/video, only on the host's screen. */
+function HostAnswerMedia({ media, setId }: { media?: Media; setId?: string }) {
+  const shown = useShownMedia(media, setId ?? '');
+  return media ? <MediaView media={shown} small /> : null;
 }
 
 function AnswerTimer({ room }: { room: Room }) {
