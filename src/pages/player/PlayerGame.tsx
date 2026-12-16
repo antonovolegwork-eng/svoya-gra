@@ -129,6 +129,9 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
       <section className="game-main">
         <div className="row between wrap">
           <span className="code-chip">Кімната: <strong>{code}</strong></span>
+          {(room.roundCount ?? 1) > 1 && s.phase !== 'lobby' && s.phase !== 'finished' && (
+            <span className="round-chip">Раунд {(room.round ?? 0) + 1}</span>
+          )}
           <span className="my-score">
             {me.name}: <strong className={me.score < 0 ? 'neg' : ''}>{me.score}</strong>
           </span>

@@ -12,7 +12,7 @@ export function Board({ room, onPick }: Props) {
       {room.board.map((c, ci) => (
         <div key={`h${ci}`} className="board-cat">{c.name}</div>
       ))}
-      {VALUES.map((value, qi) =>
+      {(room.values ?? VALUES).map((value, qi) =>
         room.board.map((c, ci) => {
           const used = room.used?.[cellKey(ci, qi)];
           const missing = !c.available?.[qi];
