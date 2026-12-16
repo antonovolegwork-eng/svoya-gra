@@ -197,8 +197,9 @@ export function SetEditor({ id }: { id: string }) {
                 </div>
                 <div className="field answer">
                   <label htmlFor={`a-${round}-${ci}-${qi}`}>Відповідь</label>
-                  <input
+                  <textarea
                     id={`a-${round}-${ci}-${qi}`}
+                    rows={2}
                     value={q.answer}
                     onChange={(e) => edit((d) => { catsOf(d)[ci].questions[qi].answer = e.target.value; })}
                   />

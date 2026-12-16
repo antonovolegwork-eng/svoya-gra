@@ -219,3 +219,6 @@ code { background: #0006; padding: 1px 6px; border-radius: 4px; }
 .round-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .round-tab { font: inherit; cursor: pointer; padding: 10px 18px; border-radius: 10px; border: 2px solid #ffffff30; background: #ffffff10; color: var(--muted); font-weight: 700; }
 .round-tab.active { border-color: var(--gold); color: var(--text); background: var(--card); }
+
+/* Keep the line breaks typed in questions and answers */
+.q-text, .reveal-answer, .panel-answer { white-space: pre-line; }
