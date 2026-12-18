@@ -41,6 +41,9 @@
             "joinedAt": {
               ".validate": "newData.isNumber()"
             },
+            "avatar": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
+            },
             "$other": {
               ".validate": false
             }
