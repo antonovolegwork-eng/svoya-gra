@@ -4,7 +4,8 @@ A Jeopardy-style quiz game for a group. The **host** runs the game on a laptop o
 
 - **Host → Створення (Create):** make question sets with **1 or 2 rounds**: 6 categories × 5 questions per round (round 1: 200–1000, round 2: double, 400–2000), each question and answer with optional **photo or video**. Includes a demo set and JSON import/export.
 - **Host → Гра (Play):** create a room, see players join live, open questions, run the buzz and answer timers, and mark answers **+ Правильно** or **− Неправильно**. The host's main screen never shows answers, so you can share it on a call or a TV; the answers are in the **🎛 Пульт ведучого** (host control panel), in a separate window or on your phone.
-- **Player:** enter the room code and a name, then see the question, the timer, the scores and a big buzzer (the space bar works too).
+- **Player:** enter the room code and a name, pick one of 10 animal avatars, then see the question, the timer, the scores and a big buzzer (the space bar works too). The avatar appears on the scoreboard, on the buzzer and on the host's screen when that player answers.
+- **Scores** count up or down when they change, with a small +600 / −600 badge, and players slide into their new place when someone overtakes. The results screen counts everyone's score up from zero and ends with confetti.
 - **Interface language:** Ukrainian or English, switched with **Укр / Eng** in the top right corner. Only the buttons and messages change: questions, answers, category names and player names stay exactly as they were typed.
 
 Built with React + Vite + TypeScript, Firebase Realtime Database with anonymous sign-in, and hosted on Vercel.
@@ -96,7 +97,7 @@ From now on, every change merged into `main` on GitHub is published automaticall
 
 1. **Host:** open the site on a laptop (connect it to a TV if you can) → **Я ведучий** → **Демо-набір** to try it, or **+ Новий набір** to write your own questions → **Зберегти**.
 2. Go to **Гра**, choose the set and timers, and click **Створити кімнату**. A big room code appears.
-3. **Players:** scan the QR code on the host's screen, or open the same site on their phones → **Я гравець** → type the code and their name. They appear on the host's screen right away.
+3. **Players:** scan the QR code on the host's screen, or open the same site on their phones → **Я гравець** → type the code and their name, and pick an avatar. They appear on the host's screen right away.
 4. Host: **Почати гру** → click a cell on the board → read the question aloud → **Відкрити кнопки**.
 5. The first player to press the buzzer answers out loud. The host clicks **+ Правильно** (they gain the points) or **− Неправильно** (they lose the points, and the buzzers reopen for everyone else).
 6. If the buzz timer runs out with nobody pressing, the answer is shown automatically. Click **До табло** to return to the board, and **Завершити гру** to show the final standings.
@@ -138,6 +139,7 @@ In the editor, drag a question by its **⠿** handle (under the points) and drop
 | "Firebase ще не налаштовано" / "Firebase isn’t set up yet" | The environment variables are missing. In Vercel open **Settings → Environment Variables**, check the 5 keys, then **Deployments → ⋯ → Redeploy**. |
 | "Анонімний вхід вимкнено" / "Anonymous sign-in is turned off" | Redo Step 2. |
 | "Permission denied" / "Помилка доступу" / "Can’t access the database" | The rules weren't published. Redo Step 3, steps 4–6. |
+| Players all get random avatars instead of the ones they picked | The database rules are from before avatars. Paste the latest [`database.rules.json`](database.rules.json) into Realtime Database → Rules and click **Publish**. The game works either way. |
 | Photo upload fails with "Permission denied" | The rules are from an older version. Paste the latest [`database.rules.json`](database.rules.json) into Realtime Database → Rules and click **Publish**. |
 | Stuck on "Підключення…" / "Connecting…" | `VITE_FIREBASE_DATABASE_URL` is wrong. Copy it again from Realtime Database → Data. |
 | "Кімнату з таким кодом не знайдено" / "There’s no room with this code" | Check the code, or the host closed the room. |

@@ -47,6 +47,7 @@ export interface Player {
   score: number;
   joinedAt?: number;
   online?: boolean;
+  avatar?: string; // id of the animal avatar chosen when joining (see components/Avatar.tsx)
 }
 
 export type Phase =

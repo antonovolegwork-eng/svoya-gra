@@ -246,19 +246,29 @@ export class JoinError extends Error {
   }
 }
 
-export async function joinRoom(code: string, name: string): Promise<void> {
+export async function joinRoom(code: string, name: string, avatar?: string): Promise<void> {
   const uid = myUid();
   const roomSnap = await get(ref(db, `rooms/${code}/hostUid`));
   if (!roomSnap.exists()) throw new JoinError('roomNotFound');
   if (roomSnap.val() === uid) throw new JoinError('ownRoom');
   const playerRef = ref(db, `rooms/${code}/players/${uid}`);
   const existing = await get(playerRef);
-  if (existing.exists()) {
-    await update(playerRef, { name, online: true });
-  } else {
-    await set(playerRef, { name, score: 0, joinedAt: serverTimestamp(), online: true });
+  const write = (withAvatar: boolean) => {
+    const extra = withAvatar && avatar ? { avatar } : {};
+    return existing.exists()
+      ? update(playerRef, { name, online: true, ...extra })
+      : set(playerRef, { name, score: 0, joinedAt: serverTimestamp(), online: true, ...extra });
+  };
+  try {
+    await write(true);
+  } catch (e) {
+    // Database rules from before avatars reject the new field: join without it
+    // (everyone then gets a stand-in avatar) until the latest rules are published.
+    if (!avatar || !/permission/i.test(String((e as Error)?.message ?? e))) throw e;
+    console.warn('Avatar not saved: publish the latest database.rules.json in Firebase to store avatars.');
+    await write(false);
   }
-  localStorage.setItem('svoya-gra:player', JSON.stringify({ code, name }));
+  localStorage.setItem('svoya-gra:player', JSON.stringify({ code, name, avatar }));
 }
 
 /** Keeps players/{uid}/online true while this tab is connected, false when it disconnects. */

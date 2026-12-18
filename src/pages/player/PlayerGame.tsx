@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatedScore } from '../../components/AnimatedScore';
+import { Avatar, avatarOf } from '../../components/Avatar';
 import { Board } from '../../components/Board';
 import { MediaView } from '../../components/MediaView';
 import { Scoreboard } from '../../components/Scoreboard';
@@ -120,7 +122,17 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
         </div>
         {s.phase !== 'reveal' && (
           <button className={`buzzer ${buzzerClass}`} disabled={!canBuzz} onPointerDown={onBuzz}>
-            {buzzerLabel}
+            {/* The buzzer wears your avatar, or the avatar of whoever is answering now. */}
+            <Avatar
+              className="buzzer-avatar"
+              size="30%"
+              avatar={
+                s.phase === 'answering' && s.answeringUid
+                  ? avatarOf(s.answeringUid, players[s.answeringUid]?.avatar)
+                  : avatarOf(uid, me.avatar)
+              }
+            />
+            <span className="buzzer-label">{buzzerLabel}</span>
           </button>
         )}
       </div>
@@ -136,7 +148,11 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
             <span className="round-chip">{t.common.round((room.round ?? 0) + 1)}</span>
           )}
           <span className="my-score">
-            {me.name}<strong className={me.score < 0 ? 'neg' : ''}>{me.score}</strong>
+            <Avatar avatar={avatarOf(uid, me.avatar)} size={28} />
+            {me.name}
+            <strong>
+              <AnimatedScore value={me.score} className={me.score < 0 ? 'neg' : ''} />
+            </strong>
           </span>
         </div>
         {main}

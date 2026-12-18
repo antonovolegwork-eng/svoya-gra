@@ -1,6 +1,9 @@
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'react';
+import { AnimatedScore } from '../../components/AnimatedScore';
+import { Avatar, avatarOf } from '../../components/Avatar';
 import { Board } from '../../components/Board';
+import { Confetti } from '../../components/Confetti';
 import { useShownMedia } from '../../components/MediaPicker';
 import { MediaView } from '../../components/MediaView';
 import { Scoreboard } from '../../components/Scoreboard';
@@ -176,7 +179,12 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
 
         {state.phase === 'answering' && (
           <>
-            <div className="answering-name">{t.host.answering(nameOf(state.answeringUid))}</div>
+            <div className="answering-name">
+              {state.answeringUid && (
+                <Avatar avatar={avatarOf(state.answeringUid, players[state.answeringUid]?.avatar)} size="1.6em" />
+              )}
+              {t.host.answering(nameOf(state.answeringUid))}
+            </div>
             <AnswerTimer room={room} />
             <div className="row center wrap">
               <button className="btn correct big" onClick={() => run(hostMarkCorrect(code, room, secrets))}>
@@ -295,18 +303,28 @@ function AnswerTimer({ room }: { room: Room }) {
 
 export function FinalStandings({ room }: { room: Room }) {
   const t = useT();
-  const players = Object.values(room.players ?? {}).sort((a, b) => b.score - a.score);
+  const players = Object.entries(room.players ?? {}).sort((a, b) => b[1].score - a[1].score);
+  // Scores count up from zero; the confetti goes off as they land.
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setCelebrate(true), 1300);
+    return () => clearTimeout(id);
+  }, []);
   return (
     <div className="card stack center-text final-card">
       <h2>{t.host.results}</h2>
       <ol className="final">
-        {players.map((p, i) => (
-          <li key={i} className={i === 0 ? 'winner' : ''}>
+        {players.map(([uid, p], i) => (
+          <li key={uid} className={i === 0 ? 'winner' : ''}>
+            <Avatar avatar={avatarOf(uid, p.avatar)} size={i === 0 ? 48 : 34} />
             <span>{p.name}</span>
-            <strong>{p.score}</strong>
+            <strong>
+              <AnimatedScore value={p.score} from={0} duration={1300} delta={false} />
+            </strong>
           </li>
         ))}
       </ol>
+      {celebrate && players.length > 0 && <Confetti />}
     </div>
   );
 }
