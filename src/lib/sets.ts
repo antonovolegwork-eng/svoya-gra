@@ -6,6 +6,7 @@ import { CATEGORY_COUNT, VALUES, type Category, type Media, type Question, type 
 export function roundsOf(s: QuestionSet): Category[][] {
   return s.round2 ? [s.categories, s.round2] : [s.categories];
 }
+import { getLang, msg } from './i18n';
 import { deleteAllSetMedia, uploadImage } from './media';
 
 /** In exported .json files an uploaded photo travels inside the file as `data`. */
@@ -31,20 +32,20 @@ function eachMedia(s: QuestionSet, fn: (q: Question, key: 'qMedia' | 'aMedia') =
 
 export function emptyCategories(): Category[] {
   return Array.from({ length: CATEGORY_COUNT }, (_, i) => ({
-    name: `Категорія ${i + 1}`,
+    name: msg().sets.categoryN(i + 1),
     questions: VALUES.map(() => ({ question: '', answer: '' })),
   }));
 }
 
 export function emptySet(): QuestionSet {
-  return { title: 'Новий набір', updatedAt: Date.now(), categories: emptyCategories() };
+  return { title: msg().sets.newSetTitle, updatedAt: Date.now(), categories: emptyCategories() };
 }
 
 /** Makes sure any loaded/imported data has 6 categories × 5 questions per round, with string fields. */
 export function normalizeSet(raw: unknown): QuestionSet {
   const data = (raw ?? {}) as Partial<QuestionSet>;
   const out: QuestionSet = {
-    title: typeof data.title === 'string' && data.title.trim() ? data.title : 'Новий набір',
+    title: typeof data.title === 'string' && data.title.trim() ? data.title : msg().sets.newSetTitle,
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
     categories: normalizeCategories(data.categories),
   };
@@ -149,11 +150,62 @@ export async function downloadSet(id: string, s: QuestionSet) {
   URL.revokeObjectURL(a.href);
 }
 
+/** The demo set, written in the current interface language. Once added, it's ordinary content. */
 export function demoSet(): QuestionSet {
   const c = (name: string, qa: [string, string][]): Category => ({
     name,
     questions: qa.map(([question, answer]) => ({ question, answer })),
   });
+  if (getLang() === 'en') {
+    return {
+      title: 'Demo game',
+      updatedAt: Date.now(),
+      categories: [
+        c('Geography', [
+          ['The capital of Ukraine', 'Kyiv'],
+          ['The longest river that flows only through Ukraine', 'Southern Bug'],
+          ['The highest mountain in Ukraine', 'Hoverla'],
+          ['The largest ocean by area', 'Pacific'],
+          ['The country that spans the most time zones', 'France (with its overseas territories)'],
+        ]),
+        c('Science', [
+          ['The chemical formula of water', 'H₂O'],
+          ['The planet closest to the Sun', 'Mercury'],
+          ['How many bones does an adult human have (roughly)?', '206'],
+          ['The chemical symbol for gold', 'Au'],
+          ['The scientist who stated the three laws of motion', 'Isaac Newton'],
+        ]),
+        c('History', [
+          ['The year Ukraine declared independence', '1991'],
+          ['The first person in space', 'Yuri Gagarin'],
+          ['In what year did the Second World War begin?', '1939'],
+          ['The prince who baptised Kyivan Rus', 'Volodymyr the Great'],
+          ['The town where Pylyp Orlyk’s Constitution was signed', 'Bender'],
+        ]),
+        c('Literature', [
+          ['The author of “Kobzar”', 'Taras Shevchenko'],
+          ['Who wrote “The Forest Song”?', 'Lesya Ukrainka'],
+          ['The author of “Eneida”, the first work of modern Ukrainian literature', 'Ivan Kotliarevsky'],
+          ['Who wrote “Shadows of Forgotten Ancestors”?', 'Mykhailo Kotsiubynsky'],
+          ['Lesya Ukrainka’s real surname', 'Kosach'],
+        ]),
+        c('Sport', [
+          ['How many players from one team are on the pitch in football?', '11'],
+          ['The sport that made Serhiy Bubka famous', 'Pole vault'],
+          ['How many rings are on the Olympic flag?', '5'],
+          ['The city that hosted the first modern Olympic Games (1896)', 'Athens'],
+          ['The length of a marathon, in km', '42.195'],
+        ]),
+        c('Language', [
+          ['How many letters are in the Ukrainian alphabet?', '33'],
+          ['The last letter of the Ukrainian alphabet', 'Я'],
+          ['What do you call a word with the opposite meaning?', 'An antonym'],
+          ['How many vowel sounds does Ukrainian have?', '6'],
+          ['The branch of linguistics that studies speech sounds', 'Phonetics'],
+        ]),
+      ],
+    };
+  }
   return {
     title: 'Демо-гра',
     updatedAt: Date.now(),

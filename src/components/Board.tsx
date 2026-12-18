@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useT } from '../lib/i18n';
 import { cellKey } from '../lib/room';
 import { VALUES, type Room } from '../types';
 
@@ -11,6 +12,7 @@ interface Props {
 const litBoards = new Set<string>();
 
 export function Board({ room, onPick }: Props) {
+  const t = useT();
   // The tiles light up once per round, not every time the host returns to the board.
   const boardKey = `${room.createdAt}:${room.round ?? 0}`;
   const [intro] = useState(() => !litBoards.has(boardKey));
@@ -37,7 +39,7 @@ export function Board({ room, onPick }: Props) {
               className={`board-cell ${used ? 'used' : ''} ${missing ? 'missing' : ''}`}
               disabled={disabled}
               style={{ '--col': ci, '--row': qi } as React.CSSProperties}
-              aria-label={used || missing ? `${c.name}: ${used ? 'зіграно' : 'немає питання'}` : `${c.name}, ${value}`}
+              aria-label={used || missing ? `${c.name}: ${used ? t.board.played : t.board.noQuestion}` : `${c.name}, ${value}`}
               onClick={() => onPick?.(ci, qi, value)}
             >
               {used || missing ? '' : value}

@@ -4,12 +4,14 @@ import { MediaView } from '../../components/MediaView';
 import { Scoreboard } from '../../components/Scoreboard';
 import { TimerBar } from '../../components/TimerBar';
 import { useDbValue, useServerNow } from '../../hooks/useDb';
+import { useT } from '../../lib/i18n';
 import { buzz, trackPresence } from '../../lib/room';
 import { navigate } from '../../lib/router';
 import type { Room } from '../../types';
 import { FinalStandings } from '../host/HostGame';
 
 export function PlayerGame({ code, uid }: { code: string; uid: string }) {
+  const t = useT();
   const { value: room, error } = useDbValue<Room>(`rooms/${code}`);
   const [pressed, setPressed] = useState<'idle' | 'sending' | 'late'>('idle');
   const isMember = Boolean(room?.players?.[uid]);
@@ -29,20 +31,20 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
   const buzzRef = useRef<() => void>(() => {});
   useSpaceBar(() => buzzRef.current());
 
-  if (error) return <div className="card error">Помилка: {error.message}</div>;
-  if (room === undefined) return <p className="muted">Завантаження…</p>;
+  if (error) return <div className="card error">{t.common.error(error.message)}</div>;
+  if (room === undefined) return <p className="muted">{t.common.loading}</p>;
   if (room === null)
     return (
       <div className="card stack narrow">
-        <p>Кімнату {code} закрито або не знайдено.</p>
-        <button className="btn primary" onClick={() => navigate('/join')}>Інша кімната</button>
+        <p>{t.player.closed(code)}</p>
+        <button className="btn primary" onClick={() => navigate('/join')}>{t.player.otherRoom}</button>
       </div>
     );
   if (!isMember)
     return (
       <div className="card stack narrow">
-        <p>Ви не в цій кімнаті (можливо, ведучий вас видалив).</p>
-        <button className="btn primary" onClick={() => navigate(`/join/${code}`)}>Приєднатися знову</button>
+        <p>{t.player.notMember}</p>
+        <button className="btn primary" onClick={() => navigate(`/join/${code}`)}>{t.player.rejoin}</button>
       </div>
     );
 
@@ -64,29 +66,29 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
 
   buzzRef.current = onBuzz;
 
-  let buzzerLabel = 'Зачекайте…';
+  let buzzerLabel = t.player.buzzWait;
   let buzzerClass = 'waiting';
   if (s.phase === 'buzzing') {
-    if (lockedOut) [buzzerLabel, buzzerClass] = ['Ви вже відповідали', 'locked'];
-    else if (pressed === 'late') [buzzerLabel, buzzerClass] = ['Хтось був швидшим', 'locked'];
-    else if (pressed === 'sending') [buzzerLabel, buzzerClass] = ['Натиснуто!', 'mine'];
-    else if (canBuzz) [buzzerLabel, buzzerClass] = ['ТИСНИ!', 'ready'];
+    if (lockedOut) [buzzerLabel, buzzerClass] = [t.player.buzzAlready, 'locked'];
+    else if (pressed === 'late') [buzzerLabel, buzzerClass] = [t.player.buzzLate, 'locked'];
+    else if (pressed === 'sending') [buzzerLabel, buzzerClass] = [t.player.buzzSent, 'mine'];
+    else if (canBuzz) [buzzerLabel, buzzerClass] = [t.player.buzzNow, 'ready'];
   } else if (s.phase === 'answering') {
-    [buzzerLabel, buzzerClass] = s.answeringUid === uid ? ['Ви відповідаєте!', 'mine'] : [`Відповідає ${nameOf(s.answeringUid)}`, 'locked'];
+    [buzzerLabel, buzzerClass] = s.answeringUid === uid ? [t.player.youAnswer, 'mine'] : [t.player.otherAnswers(nameOf(s.answeringUid)), 'locked'];
   }
 
   let main: React.ReactNode;
   if (s.phase === 'lobby') {
     main = (
       <div className="card center-text stack">
-        <h2>Ви в грі, {me.name}!</h2>
-        <p className="muted">Чекаємо, поки ведучий почне гру…</p>
+        <h2>{t.player.inGame(me.name)}</h2>
+        <p className="muted">{t.player.waitingStart}</p>
       </div>
     );
   } else if (s.phase === 'board') {
     main = (
       <>
-        <p className="center-text muted">Ведучий обирає питання…</p>
+        <p className="center-text muted">{t.player.hostPicking}</p>
         <Board room={room} />
       </>
     );
@@ -103,16 +105,16 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
           {s.text && <div className="q-text">{s.text}</div>}
           {!(s.phase === 'reveal' && s.answerMedia) && <MediaView media={s.media} />}
           {s.phase === 'buzzing' && (
-            <TimerBar deadline={s.deadline} totalSeconds={room.settings.buzzSeconds} label="Час на кнопку" />
+            <TimerBar deadline={s.deadline} totalSeconds={room.settings.buzzSeconds} label={t.timer.buzz} />
           )}
           {s.phase === 'answering' && (
-            <TimerBar deadline={s.deadline} totalSeconds={room.settings.answerSeconds} label="Час на відповідь" />
+            <TimerBar deadline={s.deadline} totalSeconds={room.settings.answerSeconds} label={t.timer.answer} />
           )}
           {s.phase === 'reveal' && (
             <>
               {s.answer && <div className="reveal-answer">{s.answer}</div>}
               <MediaView media={s.answerMedia} />
-              {s.resultUid && <p className="result-line">{nameOf(s.resultUid)} отримує <strong>+{s.value}</strong></p>}
+              {s.resultUid && <p className="result-line">{t.common.gets(nameOf(s.resultUid), s.value)}</p>}
             </>
           )}
         </div>
@@ -129,9 +131,9 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
     <div className="game-layout player">
       <section className="game-main">
         <div className="game-head">
-          <span className="code-chip">Кімната: <strong>{code}</strong></span>
+          <span className="code-chip">{t.common.room} <strong>{code}</strong></span>
           {(room.roundCount ?? 1) > 1 && s.phase !== 'lobby' && s.phase !== 'finished' && (
-            <span className="round-chip">Раунд {(room.round ?? 0) + 1}</span>
+            <span className="round-chip">{t.common.round((room.round ?? 0) + 1)}</span>
           )}
           <span className="my-score">
             {me.name}<strong className={me.score < 0 ? 'neg' : ''}>{me.score}</strong>
@@ -140,7 +142,7 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
         {main}
       </section>
       <aside className="game-side card">
-        <h3>Рахунок</h3>
+        <h3>{t.player.scores}</h3>
         <Scoreboard room={room} meUid={uid} />
       </aside>
     </div>

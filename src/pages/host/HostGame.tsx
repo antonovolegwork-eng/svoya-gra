@@ -24,6 +24,7 @@ import {
   hostSetState,
   secretCategories,
 } from '../../lib/room';
+import { useT } from '../../lib/i18n';
 import { navigate } from '../../lib/router';
 import { VALUES, type Media, type Room, type RoomSecrets } from '../../types';
 
@@ -32,6 +33,7 @@ import { VALUES, type Media, type Room, type RoomSecrets } from '../../types';
  * mode "panel":  the host's control panel ("пульт"), in a separate window or on the host's phone. Shows answers.
  */
 export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mode?: 'screen' | 'panel'; pairKey?: string | null }) {
+  const t = useT();
   const isPanel = mode === 'panel';
   const [ready, setReady] = useState(!pairKey);
   const [pairError, setPairError] = useState('');
@@ -51,36 +53,36 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
   // Only the shared screen acts as referee, so two open host windows never both do it.
   useHostReferee(code, room ?? null, secrets ?? null, !isPanel);
 
-  if (error) return <div className="card error">Помилка: {error.message}</div>;
+  if (error) return <div className="card error">{t.common.error(error.message)}</div>;
   if (pairError || (secretsError && isPanel))
     return (
       <div className="card stack narrow">
-        <h3>Немає доступу до пульта</h3>
-        <p>Відскануйте QR-код ще раз з екрана ведучого (кнопка «📱 Пульт на телефоні»).</p>
+        <h3>{t.host.noRemoteAccess}</h3>
+        <p>{t.host.rescan}</p>
       </div>
     );
-  if (room === undefined || (ready && secrets === undefined && !secretsError)) return <p className="muted">Завантаження…</p>;
-  if (room === null) return <div className="card">Кімнату {code} не знайдено. <a href="#/host/play">Нова гра</a></div>;
+  if (room === undefined || (ready && secrets === undefined && !secretsError)) return <p className="muted">{t.common.loading}</p>;
+  if (room === null) return <div className="card">{t.host.roomNotFound(code)} <a href="#/host/play">{t.host.newGame}</a></div>;
   if (!secrets || (!isPanel && !isHost))
-    return <div className="card">Ви не ведучий цієї кімнати.</div>;
+    return <div className="card">{t.host.notHost}</div>;
 
   const { state } = room;
   const players = room.players ?? {};
   const nameOf = (uid?: string) => (uid && players[uid]?.name) || '—';
-  const run = (p: Promise<unknown>) => p.catch((e: Error) => alert(`Помилка: ${e.message}`));
+  const run = (p: Promise<unknown>) => p.catch((e: Error) => alert(t.common.error(e.message)));
 
   const editScore = (uid: string, current: number) => {
-    const v = prompt(`Новий рахунок для ${nameOf(uid)}:`, String(current));
+    const v = prompt(t.host.newScore(nameOf(uid)), String(current));
     if (v !== null && v.trim() !== '' && Number.isFinite(+v)) run(hostSetScore(code, uid, Math.round(+v)));
   };
   const kick = (uid: string, name: string) => {
-    if (confirm(`Видалити гравця ${name}?`)) run(hostKick(code, uid));
+    if (confirm(t.host.kickConfirm(name))) run(hostKick(code, uid));
   };
   const endGame = () => {
-    if (confirm('Завершити гру й показати підсумки?')) run(hostSetState(code, { phase: 'finished' }));
+    if (confirm(t.host.endConfirm)) run(hostSetState(code, { phase: 'finished' }));
   };
   const closeRoom = async () => {
-    if (!confirm('Закрити кімнату? Гравці більше не зможуть до неї під’єднатися.')) return;
+    if (!confirm(t.host.closeConfirm)) return;
     await run(hostDeleteRoom(code));
     navigate('/host/play');
   };
@@ -109,21 +111,21 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
       <div className="stack">
         <Board room={room} onPick={(c, q, v) => run(hostOpenQuestion(code, room, secrets, c, q, v))} />
         <div className="row between wrap">
-          <span className="muted">Залишилось питань у раунді: {remaining}</span>
+          <span className="muted">{t.host.remaining(remaining)}</span>
           <div className="row wrap">
             {hasNextRound ? (
               <button
                 className={`btn ${remaining === 0 ? 'primary big' : ''}`}
                 onClick={() =>
-                  (remaining === 0 || confirm(`У раунді ще ${remaining} питань. Перейти до раунду 2?`)) &&
+                  (remaining === 0 || confirm(t.host.round2Confirm(remaining))) &&
                   run(hostStartRound2(code, room))
                 }
               >
-                ▶ Раунд 2
+                {t.host.startRound2}
               </button>
             ) : (
               <button className={`btn ${remaining === 0 ? 'primary big' : ''}`} onClick={endGame}>
-                Завершити гру
+                {t.host.endGame}
               </button>
             )}
           </div>
@@ -147,7 +149,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
         {!(state.phase === 'reveal' && state.answerMedia) && <MediaView media={state.media} small={isPanel} />}
         {isPanel && state.phase !== 'reveal' && (
           <div className="host-answer">
-            <div className="muted small">Відповідь (лише в пульті):</div>
+            <div className="muted small">{t.host.answerPanelOnly}</div>
             <div className="panel-answer">{hostAnswer || (hostQ?.aMedia ? '' : '—')}</div>
             <HostAnswerMedia media={hostQ?.aMedia} ownerUid={secrets.hostUid} setId={secrets.setId} />
           </div>
@@ -156,32 +158,32 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
         {state.phase === 'question' && (
           <div className="row wrap center">
             <button className="btn primary big" onClick={() => run(hostOpenBuzzers(code, room))}>
-              Відкрити кнопки
+              {t.host.openBuzzers}
             </button>
-            <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>Показати відповідь</button>
+            <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.showAnswer}</button>
           </div>
         )}
 
         {state.phase === 'buzzing' && (
           <>
-            <TimerBar deadline={state.deadline} totalSeconds={room.settings.buzzSeconds} label="Час на кнопку" />
-            <p className="center-text muted">Чекаємо, хто натисне першим…</p>
+            <TimerBar deadline={state.deadline} totalSeconds={room.settings.buzzSeconds} label={t.timer.buzz} />
+            <p className="center-text muted">{t.host.waitingBuzz}</p>
             <div className="row center">
-              <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>Ніхто не знає — показати відповідь</button>
+              <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.nobodyKnows}</button>
             </div>
           </>
         )}
 
         {state.phase === 'answering' && (
           <>
-            <div className="answering-name">Відповідає: {nameOf(state.answeringUid)}</div>
+            <div className="answering-name">{t.host.answering(nameOf(state.answeringUid))}</div>
             <AnswerTimer room={room} />
             <div className="row center wrap">
               <button className="btn correct big" onClick={() => run(hostMarkCorrect(code, room, secrets))}>
-                + Правильно (+{state.value})
+                {t.host.correct(state.value)}
               </button>
               <button className="btn wrong big" onClick={() => run(hostMarkWrong(code, room, secrets))}>
-                − Неправильно (−{state.value})
+                {t.host.wrong(state.value)}
               </button>
             </div>
           </>
@@ -191,11 +193,11 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
           <>
             {state.answer && <div className="reveal-answer">{state.answer}</div>}
             <MediaView media={state.answerMedia} small={isPanel} />
-            {state.resultUid && <p className="result-line">{nameOf(state.resultUid)} отримує <strong>+{state.value}</strong></p>}
-            {state.timeUp && <p className="center-text muted">Час вийшов.</p>}
+            {state.resultUid && <p className="result-line">{t.common.gets(nameOf(state.resultUid), state.value)}</p>}
+            {state.timeUp && <p className="center-text muted">{t.host.timeUp}</p>}
             <div className="row center">
               <button className="btn primary big" onClick={() => run(hostSetState(code, { phase: 'board' }))}>
-                До табло
+                {t.host.toBoard}
               </button>
             </div>
           </>
@@ -208,20 +210,20 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
     <div className={`game-layout ${isPanel ? 'panel' : 'screen'}`}>
       <section className="game-main">
         <div className="game-head">
-          <h2>{isPanel ? '🎛 Пульт ведучого' : room.title}</h2>
+          <h2>{isPanel ? t.host.panelTitle : room.title}</h2>
           <div className="row">
             {roundCount > 1 && state.phase !== 'lobby' && state.phase !== 'finished' && (
-              <span className="round-chip">Раунд {round + 1}</span>
+              <span className="round-chip">{t.common.round(round + 1)}</span>
             )}
-            <span className="code-chip">Кімната: <strong>{code}</strong></span>
+            <span className="code-chip">{t.common.room} <strong>{code}</strong></span>
           </div>
         </div>
         {main}
       </section>
       <aside className="game-side card">
-        <h3>Гравці <span className="muted small">{Object.keys(players).length}</span></h3>
+        <h3>{t.host.players} <span className="muted small">{Object.keys(players).length}</span></h3>
         <Scoreboard room={room} onEditScore={editScore} onKick={state.phase === 'lobby' ? kick : undefined} />
-        <p className="muted small">Натисніть на рахунок, щоб виправити його вручну.</p>
+        <p className="muted small">{t.host.editHint}</p>
         {/* Kept off the shared screen during the game: set up the remote in the lobby. */}
         {!isPanel && state.phase === 'lobby' && (
           <>
@@ -232,7 +234,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
         {!isPanel && (state.phase === 'lobby' || state.phase === 'finished') && (
           <>
             <hr />
-            <button className="btn danger small" onClick={closeRoom}>Закрити кімнату</button>
+            <button className="btn danger small" onClick={closeRoom}>{t.host.closeRoom}</button>
           </>
         )}
       </aside>
@@ -242,6 +244,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
 
 /** Opens the host control panel (with answers) in a separate window or on the host's phone. */
 function RemoteLauncher({ code, secrets }: { code: string; secrets: RoomSecrets }) {
+  const t = useT();
   const [qr, setQr] = useState<{ img: string; link: string } | null>(null);
 
   const openWindow = () =>
@@ -256,18 +259,16 @@ function RemoteLauncher({ code, secrets }: { code: string; secrets: RoomSecrets 
 
   return (
     <div className="stack remote">
-      <h3>🎛 Пульт ведучого</h3>
-      <p className="muted small">
-        Тут видно відповіді. Цей екран можна показувати гравцям: відповідей на ньому немає.
-      </p>
-      <button className="btn small" onClick={openWindow}>🪟 Відкрити в окремому вікні</button>
-      <button className="btn small" onClick={showQr}>{qr ? 'Сховати QR-код' : '📱 Пульт на телефоні'}</button>
+      <h3>{t.host.remoteTitle}</h3>
+      <p className="muted small">{t.host.remoteHint}</p>
+      <button className="btn small" onClick={openWindow}>{t.host.remoteWindow}</button>
+      <button className="btn small" onClick={showQr}>{qr ? t.host.hideQr : t.host.remotePhone}</button>
       {qr && (
         <div className="qr-box">
-          <p className="warn small">⚠ Не показуйте цей код гравцям — він відкриває відповіді. Сховайте його перед трансляцією.</p>
+          <p className="warn small">{t.host.qrWarn}</p>
           <img src={qr.img} alt="QR" />
-          <p className="muted small">Відскануйте камерою телефона.</p>
-          <button className="btn small" onClick={() => navigator.clipboard?.writeText(qr.link)}>Копіювати посилання</button>
+          <p className="muted small">{t.host.scanPhone}</p>
+          <button className="btn small" onClick={() => navigator.clipboard?.writeText(qr.link)}>{t.host.copyLink}</button>
         </div>
       )}
     </div>
@@ -281,21 +282,23 @@ function HostAnswerMedia({ media, ownerUid, setId }: { media?: Media; ownerUid: 
 }
 
 function AnswerTimer({ room }: { room: Room }) {
+  const t = useT();
   const now = useServerNow(true, 250);
   const over = room.state.deadline !== undefined && now > room.state.deadline;
   return (
     <>
-      <TimerBar deadline={room.state.deadline} totalSeconds={room.settings.answerSeconds} label="Час на відповідь" />
-      {over && <p className="center-text time-up">Час вийшов! Зарахуйте відповідь або позначте як неправильну.</p>}
+      <TimerBar deadline={room.state.deadline} totalSeconds={room.settings.answerSeconds} label={t.timer.answer} />
+      {over && <p className="center-text time-up">{t.host.answerTimeUp}</p>}
     </>
   );
 }
 
 export function FinalStandings({ room }: { room: Room }) {
+  const t = useT();
   const players = Object.values(room.players ?? {}).sort((a, b) => b.score - a.score);
   return (
     <div className="card stack center-text final-card">
-      <h2>Підсумки</h2>
+      <h2>{t.host.results}</h2>
       <ol className="final">
         {players.map((p, i) => (
           <li key={i} className={i === 0 ? 'winner' : ''}>
@@ -316,6 +319,7 @@ function Lobby({ code, joinUrl, roundCount, canStart, onStart }: {
   canStart: boolean;
   onStart: () => void;
 }) {
+  const t = useT();
   const [qr, setQr] = useState('');
   useEffect(() => {
     let alive = true;
@@ -330,30 +334,28 @@ function Lobby({ code, joinUrl, roundCount, canStart, onStart }: {
   return (
     <div className="card lobby">
       <div className="lobby-code">
-        <p className="muted">Код кімнати{roundCount > 1 ? ', гра на 2 раунди' : ''}</p>
-        <div className="room-code" role="img" aria-label={`Код кімнати ${code.split('').join(' ')}`}>
+        <p className="muted">{t.host.lobbyCode(roundCount)}</p>
+        <div className="room-code" role="img" aria-label={t.host.lobbyCodeAria(code.split('').join(' '))}>
           {code.split('').map((ch, i) => (
             <span key={i} className="code-tile" style={{ '--i': i } as React.CSSProperties}>{ch}</span>
           ))}
         </div>
-        <p className="lobby-how">
-          Відкрийте <strong>{window.location.host}</strong> на телефоні, натисніть «Я гравець» і введіть код.
-        </p>
+        <p className="lobby-how">{t.host.lobbyHow(window.location.host)}</p>
         <div className="lobby-link">
           <a href={joinUrl} target="_blank" rel="noreferrer">{joinUrl}</a>
-          <button className="btn small" onClick={() => navigator.clipboard?.writeText(joinUrl)}>Копіювати</button>
+          <button className="btn small" onClick={() => navigator.clipboard?.writeText(joinUrl)}>{t.common.copy}</button>
         </div>
       </div>
       {qr && (
         <figure className="join-qr">
-          <img src={qr} alt="QR-код для входу в кімнату" />
-          <figcaption>Або відскануйте камерою</figcaption>
+          <img src={qr} alt={t.host.qrAlt} />
+          <figcaption>{t.host.qrCaption}</figcaption>
         </figure>
       )}
       <div className="lobby-start">
-        <button className="btn primary big" disabled={!canStart} onClick={onStart}>Почати гру</button>
+        <button className="btn primary big" disabled={!canStart} onClick={onStart}>{t.host.start}</button>
       </div>
-      {!canStart && <p className="lobby-hint muted small">Кнопка стане активною, щойно приєднається перший гравець.</p>}
+      {!canStart && <p className="lobby-hint muted small">{t.host.startHint}</p>}
     </div>
   );
 }

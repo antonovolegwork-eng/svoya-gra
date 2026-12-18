@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { auth } from '../firebase';
+import { useT } from '../lib/i18n';
 import { MAX_UPLOAD_MB, compressImage, mediaFromUrl, resolveMedia, uploadImage } from '../lib/media';
 import type { Media, ShownMedia } from '../types';
 import { MediaView } from './MediaView';
@@ -13,6 +14,7 @@ interface Props {
 
 /** Attach / preview / remove one photo or video. */
 export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
+  const t = useT();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [linkMode, setLinkMode] = useState(false);
@@ -23,11 +25,11 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
   const onFile = async (file: File) => {
     setError('');
     if (!file.type.startsWith('image/')) {
-      setError('Це не фото. Відео додавайте через «Посилання» (YouTube або пряме посилання на файл).');
+      setError(t.media.notPhoto);
       return;
     }
     if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-      setError(`Файл завеликий (більше ${MAX_UPLOAD_MB} МБ).`);
+      setError(t.media.tooBig(MAX_UPLOAD_MB));
       return;
     }
     setBusy(true);
@@ -36,7 +38,7 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
       onUploaded?.(id);
       onChange({ kind: 'image', id });
     } catch (e) {
-      setError(`Не вдалося завантажити: ${(e as Error).message}`);
+      setError(t.media.uploadFailed((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -45,7 +47,7 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
   const addLink = () => {
     const m = mediaFromUrl(link);
     if (!m) {
-      setError('Вставте повне посилання, що починається з https://');
+      setError(t.media.needHttps);
       return;
     }
     setError('');
@@ -57,9 +59,9 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
   if (value) {
     return (
       <div className="media-picker has-media">
-        {shown ? <MediaView media={shown} small /> : <div className="muted small">Завантаження…</div>}
+        {shown ? <MediaView media={shown} small /> : <div className="muted small">{t.common.loading}</div>}
         <button type="button" className="btn small danger" onClick={() => onChange(undefined)}>
-          ✕ Прибрати {value.kind === 'video' ? 'відео' : 'фото'}
+          {t.media.remove(value.kind)}
         </button>
       </div>
     );
@@ -69,10 +71,10 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
     <div className="media-picker">
       <div className="row wrap">
         <button type="button" className="btn small" disabled={busy} onClick={() => fileInput.current?.click()}>
-          {busy ? 'Завантаження…' : '📷 Фото'}
+          {busy ? t.common.loading : t.media.photo}
         </button>
         <button type="button" className="btn small" disabled={busy} onClick={() => setLinkMode((v) => !v)}>
-          🔗 Посилання
+          {t.media.link}
         </button>
       </div>
       <input
@@ -90,7 +92,7 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
         <div className="row link-row">
           <input
             autoFocus
-            placeholder="https://youtu.be/… або посилання на фото/відео"
+            placeholder={t.media.linkPlaceholder}
             value={link}
             onChange={(e) => setLink(e.target.value)}
             onKeyDown={(e) => {
@@ -100,7 +102,7 @@ export function MediaPicker({ setId, value, onChange, onUploaded }: Props) {
               }
             }}
           />
-          <button type="button" className="btn small primary" onClick={addLink}>Додати</button>
+          <button type="button" className="btn small primary" onClick={addLink}>{t.media.add}</button>
         </div>
       )}
       {error && <div className="error-text small">{error}</div>}

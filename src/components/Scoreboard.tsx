@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import type { Room } from '../types';
 
 interface Props {
@@ -8,9 +9,10 @@ interface Props {
 }
 
 export function Scoreboard({ room, meUid, onEditScore, onKick }: Props) {
+  const t = useT();
   const players = Object.entries(room.players ?? {}).sort((a, b) => b[1].score - a[1].score);
   const { answeringUid, lockedOut } = room.state;
-  if (players.length === 0) return <p className="muted">Поки що немає гравців…</p>;
+  if (players.length === 0) return <p className="muted">{t.scores.none}</p>;
   return (
     <ul className="scores">
       {players.map(([uid, p]) => (
@@ -23,17 +25,17 @@ export function Scoreboard({ room, meUid, onEditScore, onKick }: Props) {
             p.online === false ? 'offline' : '',
           ].join(' ')}
         >
-          <span className={`dot ${p.online === false ? 'off' : 'on'}`} title={p.online === false ? 'офлайн' : 'онлайн'} />
-          <span className="name">{p.name}{uid === meUid ? ' (ви)' : ''}</span>
+          <span className={`dot ${p.online === false ? 'off' : 'on'}`} title={p.online === false ? t.scores.offline : t.scores.online} />
+          <span className="name">{p.name}{uid === meUid ? t.scores.you : ''}</span>
           <span
             className={`score ${p.score < 0 ? 'neg' : ''} ${onEditScore ? 'editable' : ''}`}
             onClick={() => onEditScore?.(uid, p.score)}
-            title={onEditScore ? 'Змінити рахунок' : undefined}
+            title={onEditScore ? t.scores.editScore : undefined}
           >
             {p.score}
           </span>
           {onKick && (
-            <button className="icon-btn" title="Видалити гравця" onClick={() => onKick(uid, p.name)}>✕</button>
+            <button className="icon-btn" title={t.scores.kick} aria-label={`${t.scores.kick}: ${p.name}`} onClick={() => onKick(uid, p.name)}>✕</button>
           )}
         </li>
       ))}
