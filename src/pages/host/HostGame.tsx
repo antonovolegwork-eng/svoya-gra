@@ -19,7 +19,7 @@ import {
   hostKick,
   hostMarkCorrect,
   hostMarkWrong,
-  hostOpenBuzzers,
+  hostStartTimer,
   hostOpenQuestion,
   hostStartRound2,
   hostReveal,
@@ -160,14 +160,26 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
 
         {state.phase === 'question' && (
           <div className="row wrap center">
-            <button className="btn primary big" onClick={() => run(hostOpenBuzzers(code, room))}>
+            <button className="btn primary big" onClick={() => run(hostStartTimer(code, room))}>
               {t.host.openBuzzers}
             </button>
             <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.showAnswer}</button>
           </div>
         )}
 
-        {state.phase === 'buzzing' && (
+        {state.phase === 'buzzing' && state.timerPending && (
+          <>
+            <p className="center-text muted">{t.host.canBuzzNow}</p>
+            <div className="row wrap center">
+              <button className="btn primary big" onClick={() => run(hostStartTimer(code, room))}>
+                {t.host.startTimer}
+              </button>
+              <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.showAnswer}</button>
+            </div>
+          </>
+        )}
+
+        {state.phase === 'buzzing' && !state.timerPending && (
           <>
             <TimerBar deadline={state.deadline} totalSeconds={room.settings.buzzSeconds} label={t.timer.buzz} />
             <p className="center-text muted">{t.host.waitingBuzz}</p>
