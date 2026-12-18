@@ -109,7 +109,7 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
           )}
           {s.phase === 'reveal' && (
             <>
-              {s.answer && <div className="reveal-answer">Відповідь: {s.answer}</div>}
+              {s.answer && <div className="reveal-answer">{s.answer}</div>}
               <MediaView media={s.answerMedia} />
               {s.resultUid && <p className="center-text">✅ {nameOf(s.resultUid)} +{s.value}</p>}
             </>

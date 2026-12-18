@@ -198,7 +198,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
 
         {state.phase === 'reveal' && (
           <>
-            {state.answer && <div className="reveal-answer">Відповідь: {state.answer}</div>}
+            {state.answer && <div className="reveal-answer">{state.answer}</div>}
             <MediaView media={state.answerMedia} small={isPanel} />
             {state.resultUid && <p className="center-text">✅ {nameOf(state.resultUid)} отримує {state.value}</p>}
             {state.timeUp && <p className="center-text muted">Час вийшов.</p>}
