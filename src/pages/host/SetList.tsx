@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useDbValue } from '../../hooks/useDb';
+import { useT } from '../../lib/i18n';
 import { navigate } from '../../lib/router';
 import {
   countFilled,
@@ -15,6 +16,7 @@ import {
 import type { QuestionSet } from '../../types';
 
 export function SetList() {
+  const t = useT();
   const { value: sets, error } = useDbValue<Record<string, QuestionSet>>(setsPath());
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -24,7 +26,7 @@ export function SetList() {
     try {
       navigate(`/host/sets/${await createSet(data)}`);
     } catch (e) {
-      alert(`Не вдалося створити: ${(e as Error).message}`);
+      alert(t.sets.createFailed((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -34,7 +36,7 @@ export function SetList() {
     try {
       await make(normalizeSet(JSON.parse(await file.text())));
     } catch {
-      alert('Не вдалося прочитати файл. Потрібен .json, експортований з цієї гри.');
+      alert(t.sets.importFailed);
     }
   };
 
@@ -45,11 +47,11 @@ export function SetList() {
   return (
     <div className="stack">
       <div className="row between wrap">
-        <h2>Мої набори питань</h2>
+        <h2>{t.sets.title}</h2>
         <div className="row wrap">
-          <button className="btn primary" disabled={busy} onClick={() => make(emptySet())}>+ Новий набір</button>
-          <button className="btn" disabled={busy} onClick={() => make(demoSet())}>Демо-набір</button>
-          <button className="btn" disabled={busy} onClick={() => fileInput.current?.click()}>Імпорт .json</button>
+          <button className="btn primary" disabled={busy} onClick={() => make(emptySet())}>{t.sets.newSet}</button>
+          <button className="btn" disabled={busy} onClick={() => make(demoSet())}>{t.sets.demo}</button>
+          <button className="btn" disabled={busy} onClick={() => fileInput.current?.click()}>{t.sets.import}</button>
           <input
             ref={fileInput}
             type="file"
@@ -64,11 +66,11 @@ export function SetList() {
         </div>
       </div>
 
-      {error && <div className="card error">Помилка доступу до бази: {error.message}. Перевірте правила бази (README, крок 3).</div>}
-      {sets === undefined && !error && <p className="muted">Завантаження…</p>}
+      {error && <div className="card error">{t.sets.dbError(error.message)}</div>}
+      {sets === undefined && !error && <p className="muted">{t.common.loading}</p>}
       {sets !== undefined && list.length === 0 && (
         <div className="card">
-          <p>У вас ще немає наборів. Створіть новий або додайте «Демо-набір», щоб одразу спробувати гру.</p>
+          <p>{t.sets.empty}</p>
         </div>
       )}
 
@@ -77,31 +79,28 @@ export function SetList() {
           <div key={id} className="card set-card">
             <h3>{s.title}</h3>
             <div className="set-meta">
-              <span>{s.round2 ? '2 раунди' : '1 раунд'}</span>
-              <span>Заповнено {countFilled(s)} з {questionTotal(s)}</span>
-              <span>Змінено {new Date(s.updatedAt).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+              <span>{t.sets.rounds(s.round2 ? 2 : 1)}</span>
+              <span>{t.sets.filled(countFilled(s), questionTotal(s))}</span>
+              <span>{t.sets.edited(new Date(s.updatedAt).toLocaleString(t.locale, { dateStyle: 'medium', timeStyle: 'short' }))}</span>
             </div>
             <div className="set-progress" aria-hidden="true">
               <span style={{ width: `${(countFilled(s) / questionTotal(s)) * 100}%` }} />
             </div>
             <div className="row wrap">
-              <button className="btn primary" onClick={() => navigate(`/host/sets/${id}`)}>Редагувати</button>
-              <button className="btn" onClick={() => navigate(`/host/play?set=${id}`)}>Грати</button>
-              <button className="btn" onClick={() => downloadSet(id, s).catch((e: Error) => alert(`Не вдалося експортувати: ${e.message}`))}>Експорт</button>
+              <button className="btn primary" onClick={() => navigate(`/host/sets/${id}`)}>{t.sets.edit}</button>
+              <button className="btn" onClick={() => navigate(`/host/play?set=${id}`)}>{t.sets.play}</button>
+              <button className="btn" onClick={() => downloadSet(id, s).catch((e: Error) => alert(t.sets.exportFailed(e.message)))}>{t.sets.export}</button>
               <button
                 className="btn danger"
-                onClick={() => confirm(`Видалити «${s.title}»?`) && deleteSet(id)}
+                onClick={() => confirm(t.sets.deleteConfirm(s.title)) && deleteSet(id)}
               >
-                Видалити
+                {t.sets.delete}
               </button>
             </div>
           </div>
         ))}
       </div>
-      <p className="muted small">
-        Порада: набори прив'язані до цього браузера (анонімний вхід). Робіть «Експорт», щоб мати резервну копію або
-        перенести набір на інший пристрій.
-      </p>
+      <p className="muted small">{t.sets.tip}</p>
     </div>
   );
 }

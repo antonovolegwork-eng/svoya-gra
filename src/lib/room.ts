@@ -12,6 +12,7 @@ import {
 import { auth, db } from '../firebase';
 import { serverNow } from '../hooks/useDb';
 import { ROUND_VALUES, type Category, type QuestionSet, type Room, type RoomSecrets, type RoomState, type ShownMedia } from '../types';
+import { msg } from './i18n';
 import { resolveMedia } from './media';
 import { hasQuestion, roundsOf } from './sets';
 
@@ -77,7 +78,7 @@ export async function createRoom(
     localStorage.setItem('svoya-gra:hostRoom', code);
     return code;
   }
-  throw new Error('Could not find a free room code, try again');
+  throw new Error(msg().host.noFreeCode);
 }
 
 export function hostSetState(code: string, state: RoomState) {
@@ -238,13 +239,18 @@ export async function hostDeleteRoom(code: string) {
 
 // ───────────────────────── Player ─────────────────────────
 
-export class JoinError extends Error {}
+/** A reason the player can't join; the join screen shows it in the current interface language. */
+export class JoinError extends Error {
+  constructor(public reason: 'roomNotFound' | 'ownRoom') {
+    super(reason);
+  }
+}
 
 export async function joinRoom(code: string, name: string): Promise<void> {
   const uid = myUid();
   const roomSnap = await get(ref(db, `rooms/${code}/hostUid`));
-  if (!roomSnap.exists()) throw new JoinError('Кімнату з таким кодом не знайдено');
-  if (roomSnap.val() === uid) throw new JoinError('Це ваша власна кімната — відкрийте її як ведучий або в іншому браузері');
+  if (!roomSnap.exists()) throw new JoinError('roomNotFound');
+  if (roomSnap.val() === uid) throw new JoinError('ownRoom');
   const playerRef = ref(db, `rooms/${code}/players/${uid}`);
   const existing = await get(playerRef);
   if (existing.exists()) {

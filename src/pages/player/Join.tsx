@@ -1,35 +1,38 @@
 import { useState } from 'react';
+import { useT } from '../../lib/i18n';
 import { JoinError, joinRoom } from '../../lib/room';
 import { navigate } from '../../lib/router';
 
 export function Join({ initialCode }: { initialCode?: string }) {
+  const t = useT();
   const saved = JSON.parse(localStorage.getItem('svoya-gra:player') ?? '{}') as { code?: string; name?: string };
   const [code, setCode] = useState((initialCode ?? saved.code ?? '').toUpperCase());
   const [name, setName] = useState(saved.name ?? '');
-  const [error, setError] = useState('');
+  // The error is kept as data, so it follows the interface language.
+  const [error, setError] = useState<{ reason: 'missing' | 'roomNotFound' | 'ownRoom' } | { reason: 'other'; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const c = code.trim().toUpperCase();
     const n = name.trim().slice(0, 20);
-    if (!c || !n) return setError('Введіть код кімнати та своє ім’я');
+    if (!c || !n) return setError({ reason: 'missing' });
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       await joinRoom(c, n);
       navigate(`/play/${c}`);
     } catch (err) {
-      setError(err instanceof JoinError ? err.message : `Не вдалося під’єднатися: ${(err as Error).message}`);
+      setError(err instanceof JoinError ? { reason: err.reason } : { reason: 'other', message: (err as Error).message });
       setBusy(false);
     }
   };
 
   return (
     <form className="card stack narrow join" onSubmit={submit}>
-      <h2>Приєднатися до гри</h2>
+      <h2>{t.join.title}</h2>
       <label className="field">
-        <span>Код кімнати</span>
+        <span>{t.join.code}</span>
         <input
           className="code-input"
           value={code}
@@ -41,11 +44,19 @@ export function Join({ initialCode }: { initialCode?: string }) {
         />
       </label>
       <label className="field">
-        <span>Ваше ім’я</span>
-        <input value={name} maxLength={20} placeholder="Наприклад, Оля" onChange={(e) => setName(e.target.value)} />
+        <span>{t.join.name}</span>
+        <input value={name} maxLength={20} placeholder={t.join.namePlaceholder} onChange={(e) => setName(e.target.value)} />
       </label>
-      {error && <div className="error-text">{error}</div>}
-      <button className="btn primary big" disabled={busy}>{busy ? 'Під’єднання…' : 'Увійти'}</button>
+      {error && (
+        <div className="error-text" role="alert">
+          {error.reason === 'other'
+            ? t.join.failed(error.message)
+            : error.reason === 'missing'
+              ? t.join.missing
+              : t.join[error.reason]}
+        </div>
+      )}
+      <button className="btn primary big" disabled={busy}>{busy ? t.join.joining : t.join.enter}</button>
     </form>
   );
 }

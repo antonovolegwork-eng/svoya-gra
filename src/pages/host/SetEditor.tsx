@@ -2,6 +2,7 @@ import { get, ref } from 'firebase/database';
 import { useEffect, useRef, useState } from 'react';
 import { MediaPicker } from '../../components/MediaPicker';
 import { db } from '../../firebase';
+import { useT } from '../../lib/i18n';
 import { deleteImages } from '../../lib/media';
 import { navigate } from '../../lib/router';
 import {
@@ -31,6 +32,7 @@ function photoIds(s: QuestionSet | null | undefined): Set<string> {
 }
 
 export function SetEditor({ id }: { id: string }) {
+  const t = useT();
   const [data, setData] = useState<QuestionSet | null | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -60,8 +62,8 @@ export function SetEditor({ id }: { id: string }) {
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
 
-  if (data === undefined) return <p className="muted">Завантаження…</p>;
-  if (data === null) return <div className="card">Набір не знайдено. <a href="#/host">Назад</a></div>;
+  if (data === undefined) return <p className="muted">{t.common.loading}</p>;
+  if (data === null) return <div className="card">{t.editor.notFound} <a href="#/host">{t.editor.backLink}</a></div>;
 
   /** Categories of the round being edited. */
   const catsOf = (d: QuestionSet): Category[] => (round === 1 && d.round2 ? d.round2 : d.categories);
@@ -97,14 +99,14 @@ export function SetEditor({ id }: { id: string }) {
       await deleteImages(id, unused).catch(() => {});
       setDirty(false);
     } catch (e) {
-      alert(`Не вдалося зберегти: ${(e as Error).message}`);
+      alert(t.editor.saveFailed((e as Error).message));
     } finally {
       setSaving(false);
     }
   };
 
   const back = () => {
-    if (dirty && !confirm('Є незбережені зміни. Вийти без збереження?')) return;
+    if (dirty && !confirm(t.editor.leaveConfirm)) return;
     const neverSaved = [...uploadedIds.current].filter((pid) => !savedIds.current.has(pid));
     if (neverSaved.length) deleteImages(id, neverSaved).catch(() => {});
     navigate('/host');
@@ -113,38 +115,38 @@ export function SetEditor({ id }: { id: string }) {
   return (
     <div className="stack">
       <div className="row between wrap sticky-bar">
-        <button className="btn" onClick={back}>← Назад</button>
-        <span className="muted">{countFilled(data)} / {questionTotal(data)} питань заповнено</span>
+        <button className="btn" onClick={back}>{t.editor.back}</button>
+        <span className="muted">{t.editor.filledCount(countFilled(data), questionTotal(data))}</span>
         <button className="btn primary" disabled={!dirty || saving} onClick={save}>
-          {saving ? 'Збереження…' : dirty ? 'Зберегти' : 'Збережено ✓'}
+          {saving ? t.editor.saving : dirty ? t.editor.save : t.editor.saved}
         </button>
       </div>
 
       <label className="field">
-        <span>Назва набору</span>
+        <span>{t.editor.setTitle}</span>
         <input value={data.title} maxLength={60} onChange={(e) => edit((d) => { d.title = e.target.value; })} />
       </label>
 
       <div className="round-tabs">
         <button className={`round-tab ${round === 0 ? 'active' : ''}`} onClick={() => { setRound(0); setOpenCat(0); }}>
-          Раунд 1 <span className="tab-count">200–1000</span>
+          {t.common.round(1)} <span className="tab-count">200–1000</span>
         </button>
         {data.round2 ? (
           <>
             <button className={`round-tab ${round === 1 ? 'active' : ''}`} onClick={() => { setRound(1); setOpenCat(0); }}>
-              Раунд 2 <span className="tab-count">400–2000</span>
+              {t.common.round(2)} <span className="tab-count">400–2000</span>
             </button>
             {round === 1 && (
               <button
                 className="btn small danger"
                 onClick={() => {
-                  if (!confirm('Видалити 2-й раунд з усіма його питаннями?')) return;
+                  if (!confirm(t.editor.deleteRound2Confirm)) return;
                   setRound(0);
                   setOpenCat(0);
                   edit((d) => { delete d.round2; });
                 }}
               >
-                Видалити 2-й раунд
+                {t.editor.deleteRound2}
               </button>
             )}
           </>
@@ -157,7 +159,7 @@ export function SetEditor({ id }: { id: string }) {
               setOpenCat(0);
             }}
           >
-            + Додати 2-й раунд
+            {t.editor.addRound2}
           </button>
         )}
       </div>
@@ -165,7 +167,7 @@ export function SetEditor({ id }: { id: string }) {
       <div className="tabs">
         {catsOf(data).map((c, ci) => (
           <button key={ci} className={`tab ${openCat === ci ? 'active' : ''}`} onClick={() => setOpenCat(ci)}>
-            {c.name || `Категорія ${ci + 1}`}
+            {c.name || t.sets.categoryN(ci + 1)}
             <span className="tab-count">
               {c.questions.filter((q) => hasQuestion(q) && hasAnswer(q)).length}/5
             </span>
@@ -179,7 +181,7 @@ export function SetEditor({ id }: { id: string }) {
         return (
           <div className="card stack">
             <label className="field">
-              <span>Раунд {round + 1} · назва категорії {ci + 1}</span>
+              <span>{t.editor.categoryName(round + 1, ci + 1)}</span>
               <input
                 value={c.name}
                 maxLength={40}
@@ -215,7 +217,7 @@ export function SetEditor({ id }: { id: string }) {
                     <span
                       className="drag-handle"
                       draggable
-                      title="Перетягніть, щоб змінити вартість питання"
+                      title={t.editor.dragTitle}
                       onDragStart={(e) => {
                         e.dataTransfer.effectAllowed = 'move';
                         e.dataTransfer.setData('text/plain', String(qi));
@@ -233,7 +235,8 @@ export function SetEditor({ id }: { id: string }) {
                     <button
                       type="button"
                       className="icon-btn move-btn"
-                      title="Вище (дешевше)"
+                      title={t.editor.moveUp}
+                      aria-label={t.editor.moveUp}
                       disabled={qi === 0}
                       onClick={() => moveQuestion(ci, qi, qi - 1)}
                     >
@@ -242,7 +245,8 @@ export function SetEditor({ id }: { id: string }) {
                     <button
                       type="button"
                       className="icon-btn move-btn"
-                      title="Нижче (дорожче)"
+                      title={t.editor.moveDown}
+                      aria-label={t.editor.moveDown}
                       disabled={qi === c.questions.length - 1}
                       onClick={() => moveQuestion(ci, qi, qi + 1)}
                     >
@@ -251,7 +255,7 @@ export function SetEditor({ id }: { id: string }) {
                   </div>
                 </div>
                 <div className="field grow">
-                  <label htmlFor={`q-${round}-${ci}-${qi}`}>Питання</label>
+                  <label htmlFor={`q-${round}-${ci}-${qi}`}>{t.editor.question}</label>
                   <textarea
                     id={`q-${round}-${ci}-${qi}`}
                     rows={2}
@@ -270,7 +274,7 @@ export function SetEditor({ id }: { id: string }) {
                   />
                 </div>
                 <div className="field answer">
-                  <label htmlFor={`a-${round}-${ci}-${qi}`}>Відповідь</label>
+                  <label htmlFor={`a-${round}-${ci}-${qi}`}>{t.editor.answer}</label>
                   <textarea
                     id={`a-${round}-${ci}-${qi}`}
                     rows={2}
@@ -293,10 +297,7 @@ export function SetEditor({ id }: { id: string }) {
           </div>
         );
       })()}
-      <p className="muted small">
-        Щоб змінити вартість питання, перетягніть його за ⠿ або натисніть ▲ ▼. Порожні питання просто не з'являться на табло. Фото зменшуються автоматично. Відео додавайте посиланням
-        (YouTube, можна з часом початку, напр. <code>?t=45</code>, або пряме посилання на .mp4).
-      </p>
+      <p className="muted small">{t.editor.help}</p>
     </div>
   );
 }
