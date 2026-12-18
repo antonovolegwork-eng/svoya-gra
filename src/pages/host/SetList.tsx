@@ -76,9 +76,14 @@ export function SetList() {
         {list.map(([id, s]) => (
           <div key={id} className="card set-card">
             <h3>{s.title}</h3>
-            <p className="muted">
-              {s.round2 ? '2 раунди' : '1 раунд'} · заповнено {countFilled(s)} / {questionTotal(s)} · змінено {new Date(s.updatedAt).toLocaleString('uk-UA')}
-            </p>
+            <div className="set-meta">
+              <span>{s.round2 ? '2 раунди' : '1 раунд'}</span>
+              <span>Заповнено {countFilled(s)} з {questionTotal(s)}</span>
+              <span>Змінено {new Date(s.updatedAt).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+            </div>
+            <div className="set-progress" aria-hidden="true">
+              <span style={{ width: `${(countFilled(s) / questionTotal(s)) * 100}%` }} />
+            </div>
             <div className="row wrap">
               <button className="btn primary" onClick={() => navigate(`/host/sets/${id}`)}>Редагувати</button>
               <button className="btn" onClick={() => navigate(`/host/play?set=${id}`)}>Грати</button>

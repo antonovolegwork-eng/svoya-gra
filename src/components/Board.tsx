@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { cellKey } from '../lib/room';
 import { VALUES, type Room } from '../types';
 
@@ -6,9 +7,22 @@ interface Props {
   onPick?: (cat: number, q: number, value: number) => void; // only the host can pick
 }
 
+/** Boards (room + round) that already played their light-up sequence in this tab. */
+const litBoards = new Set<string>();
+
 export function Board({ room, onPick }: Props) {
+  // The tiles light up once per round, not every time the host returns to the board.
+  const boardKey = `${room.createdAt}:${room.round ?? 0}`;
+  const [intro] = useState(() => !litBoards.has(boardKey));
+  useEffect(() => {
+    litBoards.add(boardKey);
+  }, [boardKey]);
+
   return (
-    <div className="board" style={{ gridTemplateColumns: `repeat(${room.board.length}, 1fr)` }}>
+    <div
+      className={`board ${intro ? 'intro' : ''}`}
+      style={{ gridTemplateColumns: `repeat(${room.board.length}, minmax(0, 1fr))` }}
+    >
       {room.board.map((c, ci) => (
         <div key={`h${ci}`} className="board-cat">{c.name}</div>
       ))}
@@ -22,6 +36,8 @@ export function Board({ room, onPick }: Props) {
               key={`${ci}-${qi}`}
               className={`board-cell ${used ? 'used' : ''} ${missing ? 'missing' : ''}`}
               disabled={disabled}
+              style={{ '--col': ci, '--row': qi } as React.CSSProperties}
+              aria-label={used || missing ? `${c.name}: ${used ? 'зіграно' : 'немає питання'}` : `${c.name}, ${value}`}
               onClick={() => onPick?.(ci, qi, value)}
             >
               {used || missing ? '' : value}
