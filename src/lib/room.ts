@@ -108,14 +108,30 @@ export async function hostOpenQuestion(
   const round = room.round ?? 0;
   const question = secretCategories(secrets, round)[cat].questions[q];
   const media = await secretMedia(secrets, round, cat, q, 'qMedia');
-  const state: RoomState = { phase: 'question', cat, q, value, text: question.question };
+  // Buzzers open right away, so a quick player can buzz while the host is still reading.
+  // The countdown only starts when the host presses "Start timer"; until then the
+  // deadline is far away (the database rules still need one to accept a buzz).
+  const state: RoomState = {
+    phase: 'buzzing',
+    cat,
+    q,
+    value,
+    text: question.question,
+    deadline: serverNow() + READING_TIME_MS,
+    timerPending: true,
+  };
   if (media) state.media = media;
   await update(ref(db, `rooms/${code}`), { buzz: null, state });
 }
 
-export function hostOpenBuzzers(code: string, room: Room) {
+/** How long buzzers stay open while the host reads, before the countdown is started. */
+const READING_TIME_MS = 6 * 60 * 60 * 1000;
+
+/** Starts the buzz countdown (buzzers are already open). Also opens buzzers in rooms from older versions. */
+export function hostStartTimer(code: string, room: Room) {
   return update(ref(db, `rooms/${code}/state`), {
     phase: 'buzzing',
+    timerPending: null,
     deadline: serverNow() + room.settings.buzzSeconds * 1000,
   });
 }
@@ -125,6 +141,7 @@ export function hostAcceptBuzz(code: string, room: Room, uid: string) {
   return update(ref(db, `rooms/${code}/state`), {
     phase: 'answering',
     answeringUid: uid,
+    timerPending: null,
     deadline: serverNow() + room.settings.answerSeconds * 1000,
   });
 }
@@ -145,6 +162,7 @@ async function revealUpdates(room: Room, secrets: RoomSecrets, extra: Partial<Ro
     answer: secretCategories(secrets, round)[cat]?.questions[q]?.answer || (answerMedia ? '' : '—'),
     answerMedia: answerMedia ?? undefined,
     deadline: undefined,
+    timerPending: undefined,
     answeringUid: undefined,
     ...extra,
   });
@@ -186,6 +204,7 @@ export async function hostMarkWrong(code: string, room: Room, secrets: RoomSecre
     buzz: null,
     'state/phase': 'buzzing',
     'state/answeringUid': null,
+    'state/timerPending': null,
     'state/lockedOut': lockedOut,
     'state/deadline': serverNow() + room.settings.buzzSeconds * 1000,
   });

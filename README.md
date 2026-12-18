@@ -98,8 +98,8 @@ From now on, every change merged into `main` on GitHub is published automaticall
 1. **Host:** open the site on a laptop (connect it to a TV if you can) → **Я ведучий** → **Демо-набір** to try it, or **+ Новий набір** to write your own questions → **Зберегти**.
 2. Go to **Гра**, choose the set and timers, and click **Створити кімнату**. A big room code appears.
 3. **Players:** scan the QR code on the host's screen, or open the same site on their phones → **Я гравець** → type the code and their name, and pick an avatar. They appear on the host's screen right away.
-4. Host: **Почати гру** → click a cell on the board → read the question aloud → **Відкрити кнопки**.
-5. The first player to press the buzzer answers out loud. The host clicks **+ Правильно** (they gain the points) or **− Неправильно** (they lose the points, and the buzzers reopen for everyone else).
+4. Host: **Почати гру** → click a cell on the board. The buzzers are live right away, so a player who already knows the answer can press while you are still reading. When you finish reading, click **⏱ Запустити таймер**: the buzz countdown only starts then.
+5. The first player to press the buzzer answers out loud. The host clicks **+ Правильно** (they gain the points) or **− Неправильно** (they lose the points, and the buzzers reopen for everyone else with the countdown already running).
 6. If the buzz timer runs out with nobody pressing, the answer is shown automatically. Click **До табло** to return to the board, and **Завершити гру** to show the final standings.
 
 **Sharing your screen: the host control panel (🎛 Пульт ведучого)**

@@ -106,7 +106,7 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
           </div>
           {s.text && <div className="q-text">{s.text}</div>}
           {!(s.phase === 'reveal' && s.answerMedia) && <MediaView media={s.media} />}
-          {s.phase === 'buzzing' && (
+          {s.phase === 'buzzing' && !s.timerPending && (
             <TimerBar deadline={s.deadline} totalSeconds={room.settings.buzzSeconds} label={t.timer.buzz} />
           )}
           {s.phase === 'answering' && (

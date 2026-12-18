@@ -69,6 +69,7 @@ export interface RoomState {
   answer?: string; // only filled in during "reveal"
   answerMedia?: ShownMedia; // only filled in during "reveal"
   deadline?: number; // server time (ms) when the current timer ends
+  timerPending?: boolean; // buzzers are open while the host reads; countdown not started yet
   answeringUid?: string;
   lockedOut?: Record<string, boolean>; // players who already answered wrong
   resultUid?: string; // who answered correctly (for the reveal screen)
