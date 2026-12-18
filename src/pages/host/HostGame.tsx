@@ -96,23 +96,13 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
   let main: React.ReactNode;
   if (state.phase === 'lobby') {
     main = (
-      <div className="card stack center-text">
-        <p className="muted">Код кімнати{roundCount > 1 ? ' · гра на 2 раунди' : ''}</p>
-        <div className="room-code">{code}</div>
-        <p>
-          Гравці відкривають <strong>{window.location.host}</strong>, тиснуть «Я гравець» і вводять код.
-          <br />
-          Або надішліть посилання: <a href={joinUrl} target="_blank" rel="noreferrer">{joinUrl}</a>{' '}
-          <button className="btn small" onClick={() => navigator.clipboard?.writeText(joinUrl)}>Копіювати</button>
-        </p>
-        <button
-          className="btn primary big"
-          disabled={Object.keys(players).length === 0}
-          onClick={() => run(hostSetState(code, { phase: 'board' }))}
-        >
-          Почати гру
-        </button>
-      </div>
+      <Lobby
+        code={code}
+        joinUrl={joinUrl}
+        roundCount={roundCount}
+        canStart={Object.keys(players).length > 0}
+        onStart={() => run(hostSetState(code, { phase: 'board' }))}
+      />
     );
   } else if (state.phase === 'board') {
     main = (
@@ -150,7 +140,8 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
     main = (
       <div className="card stack question-card">
         <div className="q-meta">
-          {room.board[cat]?.name} · <strong>{state.value}</strong>
+          <span className="q-cat">{room.board[cat]?.name}</span>
+          <span className="q-points tile">{state.value}</span>
         </div>
         {state.text && <div className="q-text">{state.text}</div>}
         {!(state.phase === 'reveal' && state.answerMedia) && <MediaView media={state.media} small={isPanel} />}
@@ -200,7 +191,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
           <>
             {state.answer && <div className="reveal-answer">{state.answer}</div>}
             <MediaView media={state.answerMedia} small={isPanel} />
-            {state.resultUid && <p className="center-text">✅ {nameOf(state.resultUid)} отримує {state.value}</p>}
+            {state.resultUid && <p className="result-line">{nameOf(state.resultUid)} отримує <strong>+{state.value}</strong></p>}
             {state.timeUp && <p className="center-text muted">Час вийшов.</p>}
             <div className="row center">
               <button className="btn primary big" onClick={() => run(hostSetState(code, { phase: 'board' }))}>
@@ -214,9 +205,9 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
   }
 
   return (
-    <div className={`game-layout ${isPanel ? 'panel' : ''}`}>
+    <div className={`game-layout ${isPanel ? 'panel' : 'screen'}`}>
       <section className="game-main">
-        <div className="row between wrap">
+        <div className="game-head">
           <h2>{isPanel ? '🎛 Пульт ведучого' : room.title}</h2>
           <div className="row">
             {roundCount > 1 && state.phase !== 'lobby' && state.phase !== 'finished' && (
@@ -228,7 +219,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
         {main}
       </section>
       <aside className="game-side card">
-        <h3>Гравці</h3>
+        <h3>Гравці <span className="muted small">{Object.keys(players).length}</span></h3>
         <Scoreboard room={room} onEditScore={editScore} onKick={state.phase === 'lobby' ? kick : undefined} />
         <p className="muted small">Натисніть на рахунок, щоб виправити його вручну.</p>
         {/* Kept off the shared screen during the game: set up the remote in the lobby. */}
@@ -303,8 +294,8 @@ function AnswerTimer({ room }: { room: Room }) {
 export function FinalStandings({ room }: { room: Room }) {
   const players = Object.values(room.players ?? {}).sort((a, b) => b.score - a.score);
   return (
-    <div className="card stack center-text">
-      <h2>🏆 Підсумки</h2>
+    <div className="card stack center-text final-card">
+      <h2>Підсумки</h2>
       <ol className="final">
         {players.map((p, i) => (
           <li key={i} className={i === 0 ? 'winner' : ''}>
@@ -313,6 +304,56 @@ export function FinalStandings({ room }: { room: Room }) {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+/** Waiting room on the shared screen: the room code as lit tiles and a QR code players can scan to join. */
+function Lobby({ code, joinUrl, roundCount, canStart, onStart }: {
+  code: string;
+  joinUrl: string;
+  roundCount: number;
+  canStart: boolean;
+  onStart: () => void;
+}) {
+  const [qr, setQr] = useState('');
+  useEffect(() => {
+    let alive = true;
+    QRCode.toDataURL(joinUrl, { width: 440, margin: 0, color: { dark: '#170f33', light: '#ffffff' } })
+      .then((img) => alive && setQr(img))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [joinUrl]);
+
+  return (
+    <div className="card lobby">
+      <div className="lobby-code">
+        <p className="muted">Код кімнати{roundCount > 1 ? ', гра на 2 раунди' : ''}</p>
+        <div className="room-code" role="img" aria-label={`Код кімнати ${code.split('').join(' ')}`}>
+          {code.split('').map((ch, i) => (
+            <span key={i} className="code-tile" style={{ '--i': i } as React.CSSProperties}>{ch}</span>
+          ))}
+        </div>
+        <p className="lobby-how">
+          Відкрийте <strong>{window.location.host}</strong> на телефоні, натисніть «Я гравець» і введіть код.
+        </p>
+        <div className="lobby-link">
+          <a href={joinUrl} target="_blank" rel="noreferrer">{joinUrl}</a>
+          <button className="btn small" onClick={() => navigator.clipboard?.writeText(joinUrl)}>Копіювати</button>
+        </div>
+      </div>
+      {qr && (
+        <figure className="join-qr">
+          <img src={qr} alt="QR-код для входу в кімнату" />
+          <figcaption>Або відскануйте камерою</figcaption>
+        </figure>
+      )}
+      <div className="lobby-start">
+        <button className="btn primary big" disabled={!canStart} onClick={onStart}>Почати гру</button>
+      </div>
+      {!canStart && <p className="lobby-hint muted small">Кнопка стане активною, щойно приєднається перший гравець.</p>}
     </div>
   );
 }

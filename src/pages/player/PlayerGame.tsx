@@ -97,7 +97,8 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
       <div className="stack">
         <div className="card stack question-card">
           <div className="q-meta">
-            {room.board[s.cat ?? 0]?.name} · <strong>{s.value}</strong>
+            <span className="q-cat">{room.board[s.cat ?? 0]?.name}</span>
+            <span className="q-points tile">{s.value}</span>
           </div>
           {s.text && <div className="q-text">{s.text}</div>}
           {!(s.phase === 'reveal' && s.answerMedia) && <MediaView media={s.media} />}
@@ -111,7 +112,7 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
             <>
               {s.answer && <div className="reveal-answer">{s.answer}</div>}
               <MediaView media={s.answerMedia} />
-              {s.resultUid && <p className="center-text">✅ {nameOf(s.resultUid)} +{s.value}</p>}
+              {s.resultUid && <p className="result-line">{nameOf(s.resultUid)} отримує <strong>+{s.value}</strong></p>}
             </>
           )}
         </div>
@@ -127,13 +128,13 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
   return (
     <div className="game-layout player">
       <section className="game-main">
-        <div className="row between wrap">
+        <div className="game-head">
           <span className="code-chip">Кімната: <strong>{code}</strong></span>
           {(room.roundCount ?? 1) > 1 && s.phase !== 'lobby' && s.phase !== 'finished' && (
             <span className="round-chip">Раунд {(room.round ?? 0) + 1}</span>
           )}
           <span className="my-score">
-            {me.name}: <strong className={me.score < 0 ? 'neg' : ''}>{me.score}</strong>
+            {me.name}<strong className={me.score < 0 ? 'neg' : ''}>{me.score}</strong>
           </span>
         </div>
         {main}

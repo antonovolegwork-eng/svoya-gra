@@ -48,7 +48,7 @@ export function App() {
   return (
     <>
       <header className="topbar">
-        <a className="logo" href="#/">Своя гра</a>
+        <a className="logo" href="#/"><span className="logo-mark" aria-hidden="true" />Своя гра</a>
         {section === 'host' && (
           <nav>
             <a className={!['play', 'room', 'panel'].includes(a) ? 'active' : ''} href="#/host">Створення</a>
@@ -65,16 +65,24 @@ function Home() {
   return (
     <div className="home">
       <h1 className="title">Своя гра</h1>
+      <p className="home-lede">Вікторина для компанії: ведучий показує табло на великому екрані, гравці тиснуть кнопку на телефонах.</p>
+      <div className="home-tiles" aria-hidden="true">
+        {[200, 400, 600, 800, 1000].map((v, i) => (
+          <span key={v} className="tile" style={{ '--i': i } as React.CSSProperties}>{v}</span>
+        ))}
+      </div>
       <div className="home-choices">
         <button className="choice" onClick={() => navigate('/host')}>
-          <span className="choice-icon">🎤</span>
+          <span className="choice-icon board-icon" aria-hidden="true">
+            {Array.from({ length: 9 }, (_, i) => <i key={i} />)}
+          </span>
           <span className="choice-title">Я ведучий</span>
-          <span className="muted">Створюйте питання та проводьте гру</span>
+          <span className="choice-text">Створюйте питання та проводьте гру</span>
         </button>
         <button className="choice" onClick={() => navigate('/join')}>
-          <span className="choice-icon">🔔</span>
+          <span className="choice-icon buzzer-icon" aria-hidden="true" />
           <span className="choice-title">Я гравець</span>
-          <span className="muted">Введіть код кімнати та тисніть кнопку</span>
+          <span className="choice-text">Введіть код кімнати та тисніть кнопку</span>
         </button>
       </div>
     </div>
