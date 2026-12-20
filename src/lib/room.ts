@@ -257,7 +257,11 @@ export async function hostStartFinal(code: string, secrets: RoomSecrets) {
   });
 }
 
-/** Closes the bets and shows the question; players have FINAL_SECONDS to type an answer. */
+/**
+ * Closes the bets and shows the question. Players can start typing right away, but the
+ * FINAL_SECONDS countdown only starts when the host presses "Start timer" (hostStartFinalTimer).
+ * Until then the deadline is far away, so the database rules keep accepting answers.
+ */
 export async function hostShowFinalQuestion(code: string, room: Room, secrets: RoomSecrets) {
   const f = secrets.final;
   if (!f) return;
@@ -266,10 +270,19 @@ export async function hostShowFinalQuestion(code: string, room: Room, secrets: R
     phase: 'finalQuestion',
     category: room.state.category ?? f.category,
     text: f.question,
-    deadline: serverNow() + FINAL_SECONDS * 1000,
+    deadline: serverNow() + READING_TIME_MS,
+    timerPending: true,
   };
   if (media) state.media = media;
   await hostSetState(code, state);
+}
+
+/** Starts the final's countdown: players have FINAL_SECONDS from now. */
+export function hostStartFinalTimer(code: string) {
+  return update(ref(db, `rooms/${code}/state`), {
+    timerPending: null,
+    deadline: serverNow() + FINAL_SECONDS * 1000,
+  });
 }
 
 /** The bet as it counts: never more than the player had when the bets closed, never below 0. */
@@ -286,6 +299,7 @@ export function hostStartFinalReveal(code: string, room: Room) {
   return update(ref(db, `rooms/${code}/state`), {
     phase: 'finalReveal',
     deadline: null,
+    timerPending: null,
     finalOrder: order,
     finalShown: null,
   });

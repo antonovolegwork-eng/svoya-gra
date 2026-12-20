@@ -576,3 +576,16 @@ strong { font-weight: 700; }
 .bet-form { width: min(100%, 420px); margin: 0 auto; }
 .bet-form input { font-size: 24px; text-align: center; font-family: var(--display); }
 .final-row .field.answer { min-width: 0; }
+
+/* Player's main action (buzzer, bet, final answer) stays at the bottom of the screen,
+   so a long question or a big photo never pushes it out of reach. */
+.player-action {
+  position: sticky; bottom: 0; z-index: 5;
+  padding: 14px 0 calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--night) calc(100% - 18px), #170f3300);
+}
+.player-action .buzzer { margin: 14px auto 10px; }
+.bet-form .player-action { background: linear-gradient(to top, var(--stage) calc(100% - 18px), #241a4f00); }
+@media (max-width: 860px) {
+  .player-action .buzzer { width: min(62vw, 30vh, 300px); }
+}
