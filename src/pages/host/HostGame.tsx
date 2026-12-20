@@ -21,7 +21,8 @@ import {
   hostMarkWrong,
   hostStartTimer,
   hostOpenQuestion,
-  hostStartRound2,
+  hostStartFinal,
+  hostStartNextRound,
   hostReveal,
   hostSetScore,
   hostSetState,
@@ -30,6 +31,7 @@ import {
 import { useT } from '../../lib/i18n';
 import { navigate } from '../../lib/router';
 import { VALUES, type Media, type Room, type RoomSecrets } from '../../types';
+import { HostFinal } from './HostFinal';
 
 /**
  * mode "screen": the big screen you share with players. It never shows answers.
@@ -94,6 +96,8 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
   const round = room.round ?? 0;
   const roundCount = room.roundCount ?? 1;
   const hasNextRound = round + 1 < roundCount;
+  const hasFinal = Boolean(room.hasFinal && secrets.final);
+  const inFinal = state.phase === 'finalBets' || state.phase === 'finalQuestion' || state.phase === 'finalReveal';
   const remaining = (room.values ?? VALUES).length * room.board.length -
     Object.keys(room.used ?? {}).length -
     room.board.reduce((n, c) => n + (c.available ?? []).filter((a) => !a).length, 0);
@@ -105,6 +109,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
         code={code}
         joinUrl={joinUrl}
         roundCount={roundCount}
+        hasFinal={hasFinal}
         canStart={Object.keys(players).length > 0}
         onStart={() => run(hostSetState(code, { phase: 'board' }))}
       />
@@ -120,11 +125,21 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
               <button
                 className={`btn ${remaining === 0 ? 'primary big' : ''}`}
                 onClick={() =>
-                  (remaining === 0 || confirm(t.host.round2Confirm(remaining))) &&
-                  run(hostStartRound2(code, room))
+                  (remaining === 0 || confirm(t.host.nextConfirm(remaining, t.common.round(round + 2)))) &&
+                  run(hostStartNextRound(code, room))
                 }
               >
-                {t.host.startRound2}
+                {t.host.startRound(round + 2)}
+              </button>
+            ) : hasFinal ? (
+              <button
+                className={`btn ${remaining === 0 ? 'primary big' : ''}`}
+                onClick={() =>
+                  (remaining === 0 || confirm(t.host.nextConfirm(remaining, t.common.final))) &&
+                  run(hostStartFinal(code, secrets))
+                }
+              >
+                {t.host.startFinal}
               </button>
             ) : (
               <button className={`btn ${remaining === 0 ? 'primary big' : ''}`} onClick={endGame}>
@@ -137,6 +152,8 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
     );
   } else if (state.phase === 'finished') {
     main = <FinalStandings room={room} />;
+  } else if (inFinal) {
+    main = <HostFinal code={code} room={room} secrets={secrets} isPanel={isPanel} run={run} />;
   } else {
     // question / buzzing / answering / reveal
     const cat = state.cat ?? 0;
@@ -232,8 +249,12 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
         <div className="game-head">
           <h2>{isPanel ? t.host.panelTitle : room.title}</h2>
           <div className="row">
-            {roundCount > 1 && state.phase !== 'lobby' && state.phase !== 'finished' && (
-              <span className="round-chip">{t.common.round(round + 1)}</span>
+            {inFinal ? (
+              <span className="round-chip">{t.common.final}</span>
+            ) : (
+              roundCount > 1 && state.phase !== 'lobby' && state.phase !== 'finished' && (
+                <span className="round-chip">{t.common.round(round + 1)}</span>
+              )
             )}
             <span className="code-chip">{t.common.room} <strong>{code}</strong></span>
           </div>
@@ -342,10 +363,11 @@ export function FinalStandings({ room }: { room: Room }) {
 }
 
 /** Waiting room on the shared screen: the room code as lit tiles and a QR code players can scan to join. */
-function Lobby({ code, joinUrl, roundCount, canStart, onStart }: {
+function Lobby({ code, joinUrl, roundCount, hasFinal, canStart, onStart }: {
   code: string;
   joinUrl: string;
   roundCount: number;
+  hasFinal: boolean;
   canStart: boolean;
   onStart: () => void;
 }) {
@@ -364,7 +386,7 @@ function Lobby({ code, joinUrl, roundCount, canStart, onStart }: {
   return (
     <div className="card lobby">
       <div className="lobby-code">
-        <p className="muted">{t.host.lobbyCode(roundCount)}</p>
+        <p className="muted">{t.host.lobbyCode(roundCount, hasFinal)}</p>
         <div className="room-code" role="img" aria-label={t.host.lobbyCodeAria(code.split('').join(' '))}>
           {code.split('').map((ch, i) => (
             <span key={i} className="code-tile" style={{ '--i': i } as React.CSSProperties}>{ch}</span>

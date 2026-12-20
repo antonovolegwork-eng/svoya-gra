@@ -11,6 +11,7 @@ import { buzz, trackPresence } from '../../lib/room';
 import { navigate } from '../../lib/router';
 import type { Room } from '../../types';
 import { FinalStandings } from '../host/HostGame';
+import { PlayerFinal } from './PlayerFinal';
 
 export function PlayerGame({ code, uid }: { code: string; uid: string }) {
   const t = useT();
@@ -55,6 +56,7 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
   const players = room.players ?? {};
   const nameOf = (id?: string) => (id && players[id]?.name) || '—';
   const lockedOut = Boolean(s.lockedOut?.[uid]);
+  const inFinal = s.phase === 'finalBets' || s.phase === 'finalQuestion' || s.phase === 'finalReveal';
   const canBuzz =
     s.phase === 'buzzing' && !lockedOut && !room.buzz && pressed === 'idle' && (!s.deadline || now <= s.deadline);
 
@@ -96,6 +98,8 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
     );
   } else if (s.phase === 'finished') {
     main = <FinalStandings room={room} />;
+  } else if (inFinal) {
+    main = <PlayerFinal code={code} uid={uid} room={room} />;
   } else {
     main = (
       <div className="stack">
@@ -144,8 +148,12 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
       <section className="game-main">
         <div className="game-head">
           <span className="code-chip">{t.common.room} <strong>{code}</strong></span>
-          {(room.roundCount ?? 1) > 1 && s.phase !== 'lobby' && s.phase !== 'finished' && (
-            <span className="round-chip">{t.common.round((room.round ?? 0) + 1)}</span>
+          {inFinal ? (
+            <span className="round-chip">{t.common.final}</span>
+          ) : (
+            (room.roundCount ?? 1) > 1 && s.phase !== 'lobby' && s.phase !== 'finished' && (
+              <span className="round-chip">{t.common.round((room.round ?? 0) + 1)}</span>
+            )
           )}
           <span className="my-score">
             <Avatar avatar={avatarOf(uid, me.avatar)} size={28} />
@@ -170,7 +178,8 @@ function useSpaceBar(handler: () => void) {
   latest.handler = handler;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !(e.target instanceof HTMLInputElement)) {
+      // Typing a space in a text box (e.g. the final's answer) must not be swallowed.
+      if (e.code === 'Space' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
         latest.handler();
       }

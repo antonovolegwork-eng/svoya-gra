@@ -10,6 +10,7 @@ import {
   demoSet,
   downloadSet,
   emptySet,
+  roundsOf,
   normalizeSet,
   questionTotal,
   setsPath,
@@ -82,7 +83,7 @@ export function SetList() {
           <div key={id} className="card set-card">
             <h3>{s.title}</h3>
             <div className="set-meta">
-              <span>{t.sets.rounds(s.round2 ? 2 : 1)}</span>
+              <span>{t.sets.rounds(roundsOf(s).length, Boolean(s.final))}</span>
               <span>{t.sets.filled(countFilled(s), questionTotal(s))}</span>
               <span>{t.sets.edited(new Date(s.updatedAt).toLocaleString(t.locale, { dateStyle: 'medium', timeStyle: 'short' }))}</span>
             </div>

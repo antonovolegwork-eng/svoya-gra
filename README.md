@@ -2,7 +2,7 @@
 
 A Jeopardy-style quiz game for a group. The **host** runs the game on a laptop or TV, and **players** join from their phones with a 4-letter room code and press a big buzzer.
 
-- **Host → Створення (Create):** make question sets with **1 or 2 rounds**: 6 categories × 5 questions per round (round 1: 200–1000, round 2: double, 400–2000), each question and answer with optional **photo or video**. Includes a demo set and JSON import/export.
+- **Host → Створення (Create):** make question sets with **1, 2 or 3 rounds**: 6 categories × 5 questions per round (round 1: 200–1000, round 2: double, 400–2000, round 3: triple, 600–3000), plus an optional **final round with bets**, each question and answer with optional **photo or video**. Includes a demo set and JSON import/export.
 - **Host → Гра (Play):** create a room, see players join live, open questions, run the buzz and answer timers, and mark answers **+ Правильно** or **− Неправильно**. The host's main screen never shows answers, so you can share it on a call or a TV; the answers are in the **🎛 Пульт ведучого** (host control panel), in a separate window or on your phone.
 - **Player:** enter the room code and a name, pick one of 10 animal avatars, then see the question, the timer, the scores and a big buzzer (the space bar works too). The avatar appears on the scoreboard, on the buzzer and on the host's screen when that player answers.
 - **Scores** count up or down when they change, with a small +600 / −600 badge, and players slide into their new place when someone overtakes. The results screen counts everyone's score up from zero and ends with confetti.
@@ -120,11 +120,20 @@ The panel shows the answer (with its photo or video) and has all the same button
 
 In the editor, drag a question by its **⠿** handle (under the points) and drop it on another row, or use the small **▲ ▼** buttons. The question moves there with its answer, photo or video, and takes that row's value. The other questions shift to make room.
 
-**Two rounds**
+**More rounds**
 
-- In the editor, click **+ Додати 2-й раунд** to add a second round with 6 more categories, worth double points (400–2000). Switch between the rounds with the **Раунд 1** / **Раунд 2** tabs. **Видалити 2-й раунд** removes it.
-- When you create a room from a two-round set, choose **2 раунди** or **Лише 1-й раунд** (round 1 only).
-- During the game, a **Раунд 1** / **Раунд 2** badge shows which round you're in. When you're done with round 1, click **▶ Раунд 2** under the board. Scores carry over into round 2.
+- In the editor, click **+ Додати 2-й раунд** to add a second round with 6 more categories, worth double points (400–2000). Once there is a round 2, **+ Додати 3-й раунд** adds a third, worth triple points (600–3000). Switch between rounds with the **Раунд 1** / **Раунд 2** / **Раунд 3** tabs. The last round has a delete button.
+- When you create a room, choose how many of the set's rounds to play.
+- During the game, a **Раунд 1** / **Раунд 2** / **Раунд 3** badge shows which round you're in. When you're done with a round, click **▶ Раунд 2** (or **▶ Раунд 3**) under the board. Scores carry over.
+
+**Final round with bets**
+
+- In the editor, click **+ Додати фінал зі ставками** and fill in the final's category (theme), one question and its answer (photo or video work too).
+- When you create a room, tick **Зіграти фінал зі ставками**. After the last round, click **▶ Фінал** under the board.
+- Players see only the category and bet any amount from 0 up to their points (players with 0 or less bet 0). Nobody sees the others' bets: the host's screen only shows who has bet.
+- Click **Закрити ставки й показати питання**. Bets are now locked and players have **45 seconds** to type their answer on their phone.
+- Click **Показувати відповіді**. One by one, lowest score first, show each player's answer with their bet and click **+ Правильно** (bet added) or **− Неправильно** (bet taken away). Then show the correct answer and the results.
+- The final needs the latest [`database.rules.json`](database.rules.json): paste it into Realtime Database → Rules and click **Publish**.
 
 **Tips**
 
@@ -196,4 +205,4 @@ src/pages/host/          Create mode (SetList, SetEditor) and Play mode (PlaySet
 src/pages/player/        Join screen and the player game screen with the buzzer
 ```
 
-How a round works: the host's browser is the referee. Players can only write their own entry and the single `buzz` slot. The database rules allow just one buzz, and only while the buzzers are open and the timer is running, so whoever reaches the server first wins. The host's browser sees the buzz, starts the answer timer and updates the scores. The answers live in a separate `roomSecrets` area that only the host can read, and each one is sent to players only when it is revealed.
+How a round works: the host's browser is the referee. Players can only write their own entry and the single `buzz` slot. The database rules allow just one buzz, and only while the buzzers are open and the timer is running, so whoever reaches the server first wins. The host's browser sees the buzz, starts the answer timer and updates the scores. The answers live in a separate `roomSecrets` area that only the host can read, and each one is sent to players only when it is revealed. In the final, each player writes their bet and answer to `finalEntries/{room}/{player}`, which only that player and the host can read. The rules accept a bet only while bets are open and only up to the player's score, and an answer only while the 45-second timer runs; the host copies each one into the room when revealing it.
