@@ -586,6 +586,17 @@ strong { font-weight: 700; }
 }
 .player-action .buzzer { margin: 14px auto 10px; }
 .bet-form .player-action { background: linear-gradient(to top, var(--stage) calc(100% - 18px), #241a4f00); }
-@media (max-width: 860px) {
-  .player-action .buzzer { width: min(62vw, 30vh, 300px); }
+/* On phones and short screens the buzzer becomes a normal wide button, so the question stays readable. */
+@media (max-width: 860px), (max-height: 760px) {
+  .player-action .buzzer {
+    width: 100%; aspect-ratio: auto; height: 68px; margin: 0; padding: 0 18px; border-radius: 16px;
+    flex-direction: row; gap: 12px; font-size: 24px;
+    box-shadow: none;
+  }
+  .player-action .buzzer.ready { box-shadow: 0 5px 0 #8e1231, 0 0 24px #ff4f6a66; }
+  .player-action .buzzer.ready:active { transform: translateY(4px); box-shadow: 0 1px 0 #8e1231; }
+  .player-action .buzzer.mine { box-shadow: 0 0 20px #35d49a55; }
+  .player-action .buzzer.waiting, .player-action .buzzer.mine { font-size: 20px; }
+  .player-action .buzzer.locked { font-size: 17px; }
+  .player-action .buzzer-avatar { width: 40px !important; height: 40px !important; flex: none; }
 }
