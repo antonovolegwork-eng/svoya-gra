@@ -29,17 +29,26 @@ export function PlayerFinal({ code, uid, room }: { code: string; uid: string; ro
 
   if (s.phase === 'finalQuestion') {
     return (
-      <div className="card stack question-card final-card-play">
-        <div className="q-meta">
-          <span className="q-cat">{s.category}</span>
-          <span className="q-points tile">{t.player.yourBet(finalBetOf(entry ?? undefined))}</span>
+      <div className="stack">
+        <div className="card stack question-card final-card-play">
+          <div className="q-meta">
+            <span className="q-cat">{s.category}</span>
+            <span className="q-points tile">{t.player.yourBet(finalBetOf(entry ?? undefined))}</span>
+          </div>
+          {s.text && <div className="q-text">{s.text}</div>}
+          <MediaView media={s.media} />
         </div>
-        {s.text && <div className="q-text">{s.text}</div>}
-        <MediaView media={s.media} />
-        <TimerBar deadline={s.deadline} totalSeconds={FINAL_SECONDS} label={t.timer.final} />
-        {entry !== undefined && (
-          <AnswerForm key={s.deadline} code={code} deadline={s.deadline ?? 0} initial={entry?.answer ?? ''} />
-        )}
+        {/* Stays at the bottom of the screen, so a long question never pushes it out of reach. */}
+        <div className="player-action stack">
+          {s.timerPending ? (
+            <p className="center-text muted small">{t.player.finalTimerPending}</p>
+          ) : (
+            <TimerBar deadline={s.deadline} totalSeconds={FINAL_SECONDS} label={t.timer.final} />
+          )}
+          {entry !== undefined && (
+            <AnswerForm code={code} deadline={s.deadline ?? 0} initial={entry?.answer ?? ''} />
+          )}
+        </div>
       </div>
     );
   }
@@ -108,11 +117,13 @@ function BetForm({ code, max, placed }: { code: string; max: number; placed?: nu
           </button>
         ))}
       </div>
-      <button className="btn primary big" disabled={busy || value.trim() === ''}>
-        {placed !== undefined ? t.player.changeBet : t.player.placeBet}
-      </button>
-      {error && <p className="error small center-text">{error}</p>}
-      {placed !== undefined && <p className="center-text result-line">{t.player.betPlaced(placed)}</p>}
+      <div className="player-action stack">
+        <button className="btn primary big" disabled={busy || value.trim() === ''}>
+          {placed !== undefined ? t.player.changeBet : t.player.placeBet}
+        </button>
+        {error && <p className="error small center-text">{error}</p>}
+        {placed !== undefined && <p className="center-text result-line">{t.player.betPlaced(placed)}</p>}
+      </div>
     </form>
   );
 }

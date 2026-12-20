@@ -10,6 +10,7 @@ import {
   hostShowFinalAnswer,
   hostShowFinalCorrect,
   hostShowFinalQuestion,
+  hostStartFinalTimer,
   hostStartFinalReveal,
 } from '../../lib/room';
 import { FINAL_SECONDS, type FinalEntry, type Room, type RoomSecrets } from '../../types';
@@ -76,14 +77,23 @@ export function HostFinal({ code, room, secrets, isPanel, run }: {
         </div>
         {s.text && <div className="q-text">{s.text}</div>}
         <MediaView media={s.media} small={isPanel} />
-        <TimerBar deadline={s.deadline} totalSeconds={FINAL_SECONDS} label={t.timer.final} />
+        {s.timerPending ? (
+          <p className="center-text muted">{t.host.finalTimerPending}</p>
+        ) : (
+          <TimerBar deadline={s.deadline} totalSeconds={FINAL_SECONDS} label={t.timer.final} />
+        )}
         {isPanel && <PanelAnswer answer={secrets.final?.answer} />}
         <p className="center-text muted">{t.host.answersIn(answerCount, ids.length)}</p>
-        <div className="row center">
+        <div className="row center wrap">
+          {s.timerPending && (
+            <button className="btn primary big" onClick={() => run(hostStartFinalTimer(code))}>
+              {t.host.startFinalTimer}
+            </button>
+          )}
           <button
-            className="btn primary big"
+            className={`btn ${s.timerPending ? '' : 'primary big'}`}
             onClick={() =>
-              (!s.deadline || serverNow() > s.deadline || confirm(t.host.revealEarlyConfirm)) &&
+              (!s.deadline || (!s.timerPending && serverNow() > s.deadline) || confirm(t.host.revealEarlyConfirm)) &&
               run(hostStartFinalReveal(code, room))
             }
           >

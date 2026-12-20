@@ -125,19 +125,22 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
           )}
         </div>
         {s.phase !== 'reveal' && (
-          <button className={`buzzer ${buzzerClass}`} disabled={!canBuzz} onPointerDown={onBuzz}>
-            {/* The buzzer wears your avatar, or the avatar of whoever is answering now. */}
-            <Avatar
-              className="buzzer-avatar"
-              size="30%"
-              avatar={
-                s.phase === 'answering' && s.answeringUid
-                  ? avatarOf(s.answeringUid, players[s.answeringUid]?.avatar)
-                  : avatarOf(uid, me.avatar)
-              }
-            />
-            <span className="buzzer-label">{buzzerLabel}</span>
-          </button>
+          // Stays at the bottom of the screen, so a long question never pushes the buzzer out of reach.
+          <div className="player-action">
+            <button className={`buzzer ${buzzerClass}`} disabled={!canBuzz} onPointerDown={onBuzz}>
+              {/* The buzzer wears your avatar, or the avatar of whoever is answering now. */}
+              <Avatar
+                className="buzzer-avatar"
+                size="30%"
+                avatar={
+                  s.phase === 'answering' && s.answeringUid
+                    ? avatarOf(s.answeringUid, players[s.answeringUid]?.avatar)
+                    : avatarOf(uid, me.avatar)
+                }
+              />
+              <span className="buzzer-label">{buzzerLabel}</span>
+            </button>
+          </div>
         )}
       </div>
     );
