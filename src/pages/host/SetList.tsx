@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { AccountBar } from '../../components/AccountBar';
 import { useDbValue } from '../../hooks/useDb';
 import { useT } from '../../lib/i18n';
 import { navigate } from '../../lib/router';
@@ -65,6 +66,8 @@ export function SetList() {
           />
         </div>
       </div>
+
+      <AccountBar />
 
       {error && <div className="card error">{t.sets.dbError(error.message)}</div>}
       {sets === undefined && !error && <p className="muted">{t.common.loading}</p>}

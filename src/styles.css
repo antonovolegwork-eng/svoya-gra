@@ -531,3 +531,17 @@ strong { font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ───────── Host account (sign in with Google) ───────── */
+.account-bar { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+.account-bar p { margin: 0; }
+.account-lede { flex: 1; min-width: 240px; color: var(--muted); }
+.account-who { min-width: 0; }
+.account-photo { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+.btn.google { display: inline-flex; align-items: center; gap: 10px; background: #fff; color: #1f1f1f; border-color: transparent; }
+.btn.google:hover:not(:disabled) { background: #eef0ff; }
+.google-g {
+  font-family: Arial, sans-serif; font-weight: 700; font-size: 16px; line-height: 1;
+  background: conic-gradient(from -45deg, #ea4335 0 25%, #4285f4 0 50%, #34a853 0 75%, #fbbc05 0);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}

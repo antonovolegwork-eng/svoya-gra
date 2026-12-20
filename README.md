@@ -6,9 +6,10 @@ A Jeopardy-style quiz game for a group. The **host** runs the game on a laptop o
 - **Host → Гра (Play):** create a room, see players join live, open questions, run the buzz and answer timers, and mark answers **+ Правильно** or **− Неправильно**. The host's main screen never shows answers, so you can share it on a call or a TV; the answers are in the **🎛 Пульт ведучого** (host control panel), in a separate window or on your phone.
 - **Player:** enter the room code and a name, pick one of 10 animal avatars, then see the question, the timer, the scores and a big buzzer (the space bar works too). The avatar appears on the scoreboard, on the buzzer and on the host's screen when that player answers.
 - **Scores** count up or down when they change, with a small +600 / −600 badge, and players slide into their new place when someone overtakes. The results screen counts everyone's score up from zero and ends with confetti.
+- **Host account:** sets are saved in the browser at first. Click **Увійти через Google** (Sign in with Google) on the sets screen and they're kept in your Google account, so you see the same sets on any laptop where you sign in.
 - **Interface language:** Ukrainian or English, switched with **Укр / Eng** in the top right corner. Only the buttons and messages change: questions, answers, category names and player names stay exactly as they were typed.
 
-Built with React + Vite + TypeScript, Firebase Realtime Database with anonymous sign-in, and hosted on Vercel.
+Built with React + Vite + TypeScript, Firebase Realtime Database with anonymous sign-in (and Google sign-in for hosts), and hosted on Vercel.
 
 ---
 
@@ -23,13 +24,16 @@ You need three free accounts: **Google** (for Firebase), **GitHub** (you already
 3. Name it, e.g. `svoya-gra`, and click **Continue**.
 4. Google Analytics isn't needed. Switch it off and click **Create project**, then **Continue**.
 
-### Step 2: Turn on anonymous sign-in
+### Step 2: Turn on anonymous and Google sign-in
 
-Anonymous sign-in gives every browser an invisible ID, so nobody has to register.
+Anonymous sign-in gives every browser an invisible ID, so players never have to register. Google sign-in lets the host keep their question sets in their account and open them on any computer.
 
 1. In the left menu, open **Build → Authentication** and click **Get started**.
 2. Open the **Sign-in method** tab.
 3. Click **Anonymous**, switch on **Enable** and click **Save**.
+4. Click **Add new provider → Google**, switch on **Enable**, choose your email under **Support email for project** and click **Save**.
+
+You'll come back here once more in Step 6 to allow sign-in from your Vercel address.
 
 ### Step 3: Create the Realtime Database and add the security rules
 
@@ -90,6 +94,7 @@ Vercel publishes the `main` branch. The code is on the branch `claude/bold-fermi
    | `VITE_FIREBASE_APP_ID` | `appId` |
 
 6. Click **Deploy** and wait about a minute. 🎉 You'll get a link like `https://svoya-gra-xxxx.vercel.app`.
+7. Allow Google sign-in from that address: in Firebase open **Build → Authentication → Settings → Authorized domains**, click **Add domain**, paste the address without `https://` (e.g. `svoya-gra-xxxx.vercel.app`) and click **Add**. If you later add your own domain in Vercel, add it here too.
 
 From now on, every change merged into `main` on GitHub is published automatically.
 
@@ -126,7 +131,8 @@ In the editor, drag a question by its **⠿** handle (under the points) and drop
 - **Language:** each browser remembers its own choice of **Укр / Eng**, so the host and every player can use different languages in the same game. New sets, and the demo set, start in the language you're using when you create them; after that they're your content and don't change when you switch.
 - If a score is wrong, the host can click it in the sidebar and type the correct number.
 - If the host refreshes the page, go to **Гра → Повернутися** to get back into the room. Players who refresh rejoin automatically.
-- Question sets are tied to the browser you made them in (that's how anonymous sign-in works). Use **Експорт** to save a `.json` backup, and **Імпорт .json** to load it in another browser or on another computer.
+- **Your sets on any computer:** until you sign in, sets are tied to the browser you made them in. Click **Увійти через Google** on the sets screen to keep them in your Google account: sets you already made stay, and when you sign in on another laptop you see the same list. If you made sets in that second browser before signing in, they're added to your account too. **Вийти** (Sign out) hides your sets on that browser until you sign in again. Players never need to sign in.
+- **Експорт** saves a set as a `.json` file, as a backup or to give to someone else, and **Імпорт .json** loads one.
 - **Photos and videos:** under each question and answer, click **📷 Фото** to upload a picture (it's shrunk automatically and stored for free in the database), or **🔗 Посилання** to paste a link. A YouTube link (you can add a start time like `?t=45`) or a link to an `.mp4` file becomes a video player; any other link is shown as a picture. The question's media appears for everyone when the question opens, and the answer's media appears when the answer is revealed. Before that, only the host sees a small preview of it.
 - Each question has two timers: the buzz timer (default 10 s, how long players have to press) and the answer timer (default 15 s). When the answer timer runs out, the host still decides with + or −.
 
@@ -138,6 +144,9 @@ In the editor, drag a question by its **⠿** handle (under the points) and drop
 |---|---|
 | "Firebase ще не налаштовано" / "Firebase isn’t set up yet" | The environment variables are missing. In Vercel open **Settings → Environment Variables**, check the 5 keys, then **Deployments → ⋯ → Redeploy**. |
 | "Анонімний вхід вимкнено" / "Anonymous sign-in is turned off" | Redo Step 2. |
+| "Вхід через Google вимкнено" / "Google sign-in is turned off" | Redo Step 2, point 4. |
+| "Firebase не дозволяє вхід з адреси…" / "Firebase doesn’t allow sign-in from…" | Add the site's address to **Authentication → Settings → Authorized domains** (Step 6, point 7). |
+| The Google sign-in window doesn't open | The browser blocked the pop-up. Allow pop-ups for the site and click the button again. |
 | "Permission denied" / "Помилка доступу" / "Can’t access the database" | The rules weren't published. Redo Step 3, steps 4–6. |
 | Players all get random avatars instead of the ones they picked | The database rules are from before avatars. Paste the latest [`database.rules.json`](database.rules.json) into Realtime Database → Rules and click **Publish**. The game works either way. |
 | Photo upload fails with "Permission denied" | The rules are from an older version. Paste the latest [`database.rules.json`](database.rules.json) into Realtime Database → Rules and click **Publish**. |
@@ -178,6 +187,7 @@ Open the address it prints (usually http://localhost:5173).
 database.rules.json      Firebase security rules (paste into the console)
 src/firebase.ts          Firebase connection (reads VITE_FIREBASE_* variables)
 src/types.ts             Data shapes for sets, rooms and players
+src/lib/account.ts       Host sign-in with Google (links the anonymous account, brings sets along)
 src/lib/sets.ts          Saving/loading question sets, demo set, import/export
 src/lib/media.ts         Photo shrinking/storage, YouTube & video link handling
 src/lib/room.ts          Game actions: create/join room, buzz, open question, score
