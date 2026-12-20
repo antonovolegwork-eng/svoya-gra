@@ -78,6 +78,26 @@
           ".validate": "newData.isString() && newData.val().length <= 64"
         }
       }
+    },
+    "finalEntries": {
+      "$code": {
+        ".read": "auth != null && (root.child('rooms').child($code).child('hostUid').val() === auth.uid || (root.child('roomSecrets').child($code).child('pairCode').exists() && root.child('roomControllers').child($code).child(auth.uid).val() === root.child('roomSecrets').child($code).child('pairCode').val()))",
+        ".write": "auth != null && (root.child('rooms').child($code).child('hostUid').val() === auth.uid || (root.child('roomSecrets').child($code).child('pairCode').exists() && root.child('roomControllers').child($code).child(auth.uid).val() === root.child('roomSecrets').child($code).child('pairCode').val()))",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "bet": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child($uid).exists() && root.child('rooms').child($code).child('state/phase').val() === 'finalBets'",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (newData.val() === 0 || newData.val() <= root.child('rooms').child($code).child('players').child($uid).child('score').val())"
+          },
+          "answer": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child($uid).exists() && root.child('rooms').child($code).child('state/phase').val() === 'finalQuestion' && now <= root.child('rooms').child($code).child('state/deadline').val() + 3000",
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

@@ -1,10 +1,19 @@
 import { get, push, ref, remove, set } from 'firebase/database';
 import { auth, db } from '../firebase';
-import { CATEGORY_COUNT, VALUES, type Category, type Media, type Question, type QuestionSet } from '../types';
+import {
+  CATEGORY_COUNT,
+  VALUES,
+  type Category,
+  type FinalQuestion,
+  type Media,
+  type Question,
+  type QuestionSet,
+} from '../types';
 
-/** The set's rounds: [round 1] or [round 1, round 2]. */
+/** The set's board rounds: [round 1], [round 1, round 2] or [round 1, round 2, round 3]. */
 export function roundsOf(s: QuestionSet): Category[][] {
-  return s.round2 ? [s.categories, s.round2] : [s.categories];
+  if (!s.round2) return [s.categories];
+  return s.round3 ? [s.categories, s.round2, s.round3] : [s.categories, s.round2];
 }
 import { getLang, msg } from './i18n';
 import { deleteAllSetMedia, uploadImage } from './media';
@@ -23,11 +32,16 @@ function normalizeMedia(raw: unknown): PortableMedia | undefined {
 
 /** Calls fn for every attached photo/video slot in the set. */
 function eachMedia(s: QuestionSet, fn: (q: Question, key: 'qMedia' | 'aMedia') => void) {
-  for (const c of roundsOf(s).flat())
-    for (const q of c.questions) {
-      if (q.qMedia) fn(q, 'qMedia');
-      if (q.aMedia) fn(q, 'aMedia');
-    }
+  const questions = roundsOf(s).flatMap((c) => c.flatMap((cat) => cat.questions));
+  if (s.final) questions.push(s.final);
+  for (const q of questions) {
+    if (q.qMedia) fn(q, 'qMedia');
+    if (q.aMedia) fn(q, 'aMedia');
+  }
+}
+
+export function emptyFinal(): FinalQuestion {
+  return { category: '', question: '', answer: '' };
 }
 
 export function emptyCategories(): Category[] {
@@ -49,8 +63,26 @@ export function normalizeSet(raw: unknown): QuestionSet {
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
     categories: normalizeCategories(data.categories),
   };
-  if (data.round2) out.round2 = normalizeCategories(data.round2);
+  if (data.round2) {
+    out.round2 = normalizeCategories(data.round2);
+    if (data.round3) out.round3 = normalizeCategories(data.round3);
+  }
+  if (data.final) out.final = normalizeFinal(data.final);
   return out;
+}
+
+function normalizeQuestion(raw: Partial<Question> | undefined): Question {
+  const q: Question = { question: String(raw?.question ?? ''), answer: String(raw?.answer ?? '') };
+  const qMedia = normalizeMedia(raw?.qMedia);
+  const aMedia = normalizeMedia(raw?.aMedia);
+  if (qMedia) q.qMedia = qMedia;
+  if (aMedia) q.aMedia = aMedia;
+  return q;
+}
+
+function normalizeFinal(raw: unknown): FinalQuestion {
+  const f = (raw ?? {}) as Partial<FinalQuestion>;
+  return { category: String(f.category ?? ''), ...normalizeQuestion(f) };
 }
 
 function normalizeCategories(raw: unknown): Category[] {
@@ -60,17 +92,7 @@ function normalizeCategories(raw: unknown): Category[] {
     const qs = (Array.isArray(c.questions) ? c.questions : Object.values(c.questions ?? {})) as Partial<Question>[];
     return {
       name: typeof c.name === 'string' ? c.name : emptyCat.name,
-      questions: emptyCat.questions.map((_, qi) => {
-        const q: Question = {
-          question: String(qs[qi]?.question ?? ''),
-          answer: String(qs[qi]?.answer ?? ''),
-        };
-        const qMedia = normalizeMedia(qs[qi]?.qMedia);
-        const aMedia = normalizeMedia(qs[qi]?.aMedia);
-        if (qMedia) q.qMedia = qMedia;
-        if (aMedia) q.aMedia = aMedia;
-        return q;
-      }),
+      questions: emptyCat.questions.map((_, qi) => normalizeQuestion(qs[qi])),
     };
   });
 }
@@ -117,14 +139,18 @@ export async function deleteSet(id: string): Promise<void> {
 export const hasQuestion = (q: Question) => Boolean(q.question.trim() || q.qMedia);
 export const hasAnswer = (q: Question) => Boolean(q.answer.trim() || q.aMedia);
 
+/** The final can be played once it has a question and an answer. */
+export const finalReady = (s: QuestionSet) => Boolean(s.final && hasQuestion(s.final) && hasAnswer(s.final));
+
 export function countFilled(s: QuestionSet): number {
   return roundsOf(s)
     .flat()
-    .reduce((n, c) => n + c.questions.filter((q) => hasQuestion(q) && hasAnswer(q)).length, 0);
+    .reduce((n, c) => n + c.questions.filter((q) => hasQuestion(q) && hasAnswer(q)).length, finalReady(s) ? 1 : 0);
 }
 
-/** 30 questions per round. */
-export const questionTotal = (s: QuestionSet) => roundsOf(s).length * CATEGORY_COUNT * VALUES.length;
+/** 30 questions per round, plus 1 for the final. */
+export const questionTotal = (s: QuestionSet) =>
+  roundsOf(s).length * CATEGORY_COUNT * VALUES.length + (s.final ? 1 : 0);
 
 /** Downloads the set as a .json file, with uploaded photos packed inside it. */
 export async function downloadSet(id: string, s: QuestionSet) {

@@ -8,6 +8,8 @@ import { navigate } from '../../lib/router';
 import {
   countFilled,
   emptyCategories,
+  emptyFinal,
+  finalReady,
   hasAnswer,
   hasQuestion,
   normalizeSet,
@@ -22,14 +24,18 @@ import { ROUND_VALUES, type Category, type QuestionSet } from '../../types';
 function photoIds(s: QuestionSet | null | undefined): Set<string> {
   const ids = new Set<string>();
   if (!s) return ids;
-  roundsOf(s).flat().forEach((c) =>
-    c.questions.forEach((q) => {
-      if (q.qMedia?.id) ids.add(q.qMedia.id);
-      if (q.aMedia?.id) ids.add(q.aMedia.id);
-    }),
-  );
+  const questions = roundsOf(s).flatMap((r) => r.flatMap((c) => c.questions));
+  if (s.final) questions.push(s.final);
+  questions.forEach((q) => {
+    if (q.qMedia?.id) ids.add(q.qMedia.id);
+    if (q.aMedia?.id) ids.add(q.aMedia.id);
+  });
   return ids;
 }
+
+/** The editor tab of the final round (board rounds are 0, 1, 2). */
+const FINAL_TAB = 3;
+const ROUND_KEYS = ['categories', 'round2', 'round3'] as const;
 
 export function SetEditor({ id }: { id: string }) {
   const t = useT();
@@ -37,7 +43,7 @@ export function SetEditor({ id }: { id: string }) {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [openCat, setOpenCat] = useState(0);
-  const [round, setRound] = useState(0); // 0 = round 1, 1 = round 2
+  const [round, setRound] = useState(0); // 0–2 = rounds 1–3, FINAL_TAB = final
   // Drag & drop of questions inside a category: which row is dragged, and over which row.
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -66,7 +72,24 @@ export function SetEditor({ id }: { id: string }) {
   if (data === null) return <div className="card">{t.editor.notFound} <a href="#/host">{t.editor.backLink}</a></div>;
 
   /** Categories of the round being edited. */
-  const catsOf = (d: QuestionSet): Category[] => (round === 1 && d.round2 ? d.round2 : d.categories);
+  const catsOf = (d: QuestionSet): Category[] => (round < FINAL_TAB && d[ROUND_KEYS[round]]) || d.categories;
+  const roundCount = roundsOf(data).length;
+  const goTo = (r: number) => {
+    setRound(r);
+    setOpenCat(0);
+  };
+  const addRound = () => {
+    const r = roundCount; // index of the new round
+    edit((d) => { d[ROUND_KEYS[r]] = emptyCategories(); });
+    goTo(r);
+  };
+  const deleteLastRound = () => {
+    const r = roundCount - 1;
+    if (r < 1 || !confirm(r === 2 ? t.editor.deleteRound3Confirm : t.editor.deleteRound2Confirm)) return;
+    goTo(r - 1);
+    edit((d) => { delete d[ROUND_KEYS[r]]; });
+  };
+  const final = data.final;
 
   /** Moves a question to another position in its category; it takes that position's value. */
   const moveQuestion = (ci: number, from: number, to: number) => {
@@ -128,42 +151,103 @@ export function SetEditor({ id }: { id: string }) {
       </label>
 
       <div className="round-tabs">
-        <button className={`round-tab ${round === 0 ? 'active' : ''}`} onClick={() => { setRound(0); setOpenCat(0); }}>
-          {t.common.round(1)} <span className="tab-count">200–1000</span>
-        </button>
-        {data.round2 ? (
-          <>
-            <button className={`round-tab ${round === 1 ? 'active' : ''}`} onClick={() => { setRound(1); setOpenCat(0); }}>
-              {t.common.round(2)} <span className="tab-count">400–2000</span>
-            </button>
-            {round === 1 && (
-              <button
-                className="btn small danger"
-                onClick={() => {
-                  if (!confirm(t.editor.deleteRound2Confirm)) return;
-                  setRound(0);
-                  setOpenCat(0);
-                  edit((d) => { delete d.round2; });
-                }}
-              >
-                {t.editor.deleteRound2}
-              </button>
-            )}
-          </>
-        ) : (
+        {roundsOf(data).map((_, r) => (
+          <button key={r} className={`round-tab ${round === r ? 'active' : ''}`} onClick={() => goTo(r)}>
+            {t.common.round(r + 1)}{' '}
+            <span className="tab-count">{ROUND_VALUES[r][0]}–{ROUND_VALUES[r][ROUND_VALUES[r].length - 1]}</span>
+          </button>
+        ))}
+        {final && (
+          <button className={`round-tab ${round === FINAL_TAB ? 'active' : ''}`} onClick={() => goTo(FINAL_TAB)}>
+            {t.common.final} <span className="tab-count">{finalReady(data) ? '1/1' : '0/1'}</span>
+          </button>
+        )}
+        {round > 0 && round === roundCount - 1 && (
+          <button className="btn small danger" onClick={deleteLastRound}>
+            {round === 2 ? t.editor.deleteRound3 : t.editor.deleteRound2}
+          </button>
+        )}
+        {round === FINAL_TAB && (
+          <button
+            className="btn small danger"
+            onClick={() => {
+              if (!confirm(t.editor.deleteFinalConfirm)) return;
+              goTo(0);
+              edit((d) => { delete d.final; });
+            }}
+          >
+            {t.editor.deleteFinal}
+          </button>
+        )}
+        {roundCount < ROUND_KEYS.length && (
+          <button className="btn small" onClick={addRound}>
+            {roundCount === 1 ? t.editor.addRound2 : t.editor.addRound3}
+          </button>
+        )}
+        {!final && (
           <button
             className="btn small"
             onClick={() => {
-              edit((d) => { d.round2 = emptyCategories(); });
-              setRound(1);
-              setOpenCat(0);
+              edit((d) => { d.final = emptyFinal(); });
+              goTo(FINAL_TAB);
             }}
           >
-            {t.editor.addRound2}
+            {t.editor.addFinal}
           </button>
         )}
       </div>
 
+      {round === FINAL_TAB && final ? (
+        <div className="card stack">
+          <label className="field">
+            <span>{t.editor.finalCategory}</span>
+            <input
+              value={final.category}
+              maxLength={60}
+              onChange={(e) => edit((d) => { d.final!.category = e.target.value; })}
+            />
+          </label>
+          <div className="q-row final-row">
+            <div className="field grow">
+              <label htmlFor="q-final">{t.editor.question}</label>
+              <textarea
+                id="q-final"
+                rows={3}
+                value={final.question}
+                onChange={(e) => edit((d) => { d.final!.question = e.target.value; })}
+              />
+              <MediaPicker
+                key="qm-final"
+                setId={id}
+                value={final.qMedia}
+                onUploaded={(pid) => uploadedIds.current.add(pid)}
+                onChange={(m) => edit((d) => {
+                  if (m) d.final!.qMedia = m; else delete d.final!.qMedia;
+                })}
+              />
+            </div>
+            <div className="field answer">
+              <label htmlFor="a-final">{t.editor.answer}</label>
+              <textarea
+                id="a-final"
+                rows={3}
+                value={final.answer}
+                onChange={(e) => edit((d) => { d.final!.answer = e.target.value; })}
+              />
+              <MediaPicker
+                key="am-final"
+                setId={id}
+                value={final.aMedia}
+                onUploaded={(pid) => uploadedIds.current.add(pid)}
+                onChange={(m) => edit((d) => {
+                  if (m) d.final!.aMedia = m; else delete d.final!.aMedia;
+                })}
+              />
+            </div>
+          </div>
+          <p className="muted small">{t.editor.finalHelp}</p>
+        </div>
+      ) : (<>
       <div className="tabs">
         {catsOf(data).map((c, ci) => (
           <button key={ci} className={`tab ${openCat === ci ? 'active' : ''}`} onClick={() => setOpenCat(ci)}>
@@ -297,6 +381,7 @@ export function SetEditor({ id }: { id: string }) {
           </div>
         );
       })()}
+      </>)}
       <p className="muted small">{t.editor.help}</p>
     </div>
   );

@@ -11,10 +11,20 @@ import {
 } from 'firebase/database';
 import { auth, db } from '../firebase';
 import { serverNow } from '../hooks/useDb';
-import { ROUND_VALUES, type Category, type QuestionSet, type Room, type RoomSecrets, type RoomState, type ShownMedia } from '../types';
+import {
+  FINAL_SECONDS,
+  ROUND_VALUES,
+  type Category,
+  type FinalEntry,
+  type QuestionSet,
+  type Room,
+  type RoomSecrets,
+  type RoomState,
+  type ShownMedia,
+} from '../types';
 import { msg } from './i18n';
 import { resolveMedia } from './media';
-import { hasQuestion, roundsOf } from './sets';
+import { finalReady, hasQuestion, roundsOf } from './sets';
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I / O to avoid confusion with 1 / 0
 
@@ -32,9 +42,9 @@ function myUid(): string {
 
 export const cellKey = (cat: number, q: number) => `${cat}_${q}`;
 
-/** The questions of a round (0 = first, 1 = second). */
+/** The questions of a round (0 = first, 1 = second, 2 = third). */
 export function secretCategories(secrets: RoomSecrets, round = 0): Category[] {
-  return (round === 1 ? secrets.round2 : secrets.categories) ?? [];
+  return [secrets.categories, secrets.round2, secrets.round3][round] ?? [];
 }
 
 /** Long random secret for the phone-remote link (impossible to guess). */
@@ -50,12 +60,14 @@ export async function createRoom(
   setId: string,
   settings: Room['settings'],
   roundCount = 1,
+  withFinal = false,
 ): Promise<string> {
   const hostUid = myUid();
   const rounds = roundsOf(qs).slice(0, Math.max(1, roundCount));
   const boards = rounds.map((cats) =>
     cats.map((c) => ({ name: c.name, available: c.questions.map(hasQuestion) })),
   );
+  const final = withFinal && finalReady(qs) ? qs.final : undefined;
   for (let attempt = 0; attempt < 10; attempt++) {
     const code = randomCode();
     if ((await get(ref(db, `rooms/${code}/hostUid`))).exists()) continue;
@@ -71,10 +83,14 @@ export async function createRoom(
       values: ROUND_VALUES[0],
       state: { phase: 'lobby' },
     };
+    if (final) room.hasFinal = true;
     const secrets: RoomSecrets = { hostUid, setId, pairCode: newPairCode(), categories: rounds[0] };
     if (rounds[1]) secrets.round2 = rounds[1];
+    if (rounds[2]) secrets.round3 = rounds[2];
+    if (final) secrets.final = final;
     await set(ref(db, `rooms/${code}`), room);
     await set(ref(db, `roomSecrets/${code}`), secrets);
+    await remove(ref(db, `finalEntries/${code}`)).catch(() => {}); // leftovers from an old room with this code
     localStorage.setItem('svoya-gra:hostRoom', code);
     return code;
   }
@@ -210,17 +226,97 @@ export async function hostMarkWrong(code: string, room: Room, secrets: RoomSecre
   });
 }
 
-/** Moves the game to round 2: new board, doubled values, scores stay. */
-export function hostStartRound2(code: string, room: Room) {
-  const board = room.boards?.[1];
+/** Moves the game to the next round: new board, higher values, scores stay. */
+export function hostStartNextRound(code: string, room: Room) {
+  const next = (room.round ?? 0) + 1;
+  const board = room.boards?.[next];
   if (!board) return Promise.resolve();
   return update(ref(db, `rooms/${code}`), {
-    round: 1,
+    round: next,
     board,
-    values: ROUND_VALUES[1],
+    values: ROUND_VALUES[next],
     used: null,
     buzz: null,
     state: { phase: 'board' },
+  });
+}
+
+// ─────────────── Final round ───────────────
+// finalBets → finalQuestion → finalReveal → finished.
+// Bets and answers are written by each player to finalEntries/{code}/{uid}, which only
+// that player and the host can read. The host copies each one into the public room
+// state when revealing it.
+
+/** Announces the final's category; players can now place bets. */
+export async function hostStartFinal(code: string, secrets: RoomSecrets) {
+  if (!secrets.final) return;
+  await remove(ref(db, `finalEntries/${code}`));
+  await update(ref(db, `rooms/${code}`), {
+    buzz: null,
+    state: { phase: 'finalBets', category: secrets.final.category },
+  });
+}
+
+/** Closes the bets and shows the question; players have FINAL_SECONDS to type an answer. */
+export async function hostShowFinalQuestion(code: string, room: Room, secrets: RoomSecrets) {
+  const f = secrets.final;
+  if (!f) return;
+  const media = await resolveMedia(f.qMedia, secrets.hostUid, secrets.setId).catch(() => null);
+  const state: RoomState = {
+    phase: 'finalQuestion',
+    category: room.state.category ?? f.category,
+    text: f.question,
+    deadline: serverNow() + FINAL_SECONDS * 1000,
+  };
+  if (media) state.media = media;
+  await hostSetState(code, state);
+}
+
+/** The bet as it counts: never more than the player had when the bets closed, never below 0. */
+export function finalBetOf(entry: FinalEntry | undefined): number {
+  const bet = Math.round(Number(entry?.bet ?? 0));
+  return Number.isFinite(bet) && bet > 0 ? bet : 0;
+}
+
+/** Answers are in: reveal them one by one, lowest score first. */
+export function hostStartFinalReveal(code: string, room: Room) {
+  const order = Object.entries(room.players ?? {})
+    .sort((a, b) => a[1].score - b[1].score || (a[1].joinedAt ?? 0) - (b[1].joinedAt ?? 0))
+    .map(([uid]) => uid);
+  return update(ref(db, `rooms/${code}/state`), {
+    phase: 'finalReveal',
+    deadline: null,
+    finalOrder: order,
+    finalShown: null,
+  });
+}
+
+/** Shows one player's answer and bet to everyone. */
+export function hostShowFinalAnswer(code: string, uid: string, entry: FinalEntry | undefined) {
+  return set(ref(db, `rooms/${code}/state/finalShown/${uid}`), {
+    answer: String(entry?.answer ?? '').slice(0, 200),
+    bet: finalBetOf(entry),
+  });
+}
+
+/** Judges a revealed answer: the bet is added to or taken from the player's score. */
+export function hostJudgeFinal(code: string, room: Room, uid: string, correct: boolean) {
+  const shown = room.state.finalShown?.[uid];
+  if (!shown || shown.correct !== undefined) return Promise.resolve();
+  return update(ref(db, `rooms/${code}`), {
+    [`players/${uid}/score`]: increment(correct ? shown.bet : -shown.bet),
+    [`state/finalShown/${uid}/correct`]: correct,
+  });
+}
+
+/** Shows the final's correct answer to everyone. */
+export async function hostShowFinalCorrect(code: string, secrets: RoomSecrets) {
+  const f = secrets.final;
+  if (!f) return;
+  const answerMedia = await resolveMedia(f.aMedia, secrets.hostUid, secrets.setId).catch(() => null);
+  await update(ref(db, `rooms/${code}/state`), {
+    answer: f.answer || (answerMedia ? '' : '—'),
+    answerMedia: answerMedia ?? null,
   });
 }
 
@@ -250,6 +346,7 @@ export function claimRemote(code: string, pairKey: string) {
 }
 
 export async function hostDeleteRoom(code: string) {
+  await remove(ref(db, `finalEntries/${code}`)).catch(() => {});
   await remove(ref(db, `roomSecrets/${code}`));
   await remove(ref(db, `rooms/${code}`));
   await remove(ref(db, `roomControllers/${code}`)).catch(() => {});
@@ -311,4 +408,14 @@ export async function buzz(code: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Places (or changes) this player's final bet. Allowed only while bets are open. */
+export function placeFinalBet(code: string, bet: number) {
+  return set(ref(db, `finalEntries/${code}/${myUid()}/bet`), Math.max(0, Math.round(bet)));
+}
+
+/** Saves this player's typed final answer. Allowed only while the final timer runs. */
+export function saveFinalAnswer(code: string, answer: string) {
+  return set(ref(db, `finalEntries/${code}/${myUid()}/answer`), answer.slice(0, 200));
 }
