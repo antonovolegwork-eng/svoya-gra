@@ -22,8 +22,10 @@ export function App() {
   useEffect(() => {
     if (!isConfigured) return;
     return onAuthStateChanged(auth, (u) => {
-      if (u) setUser(u);
-      else
+      // After signing out of Google there is a moment with nobody signed in: show "Connecting…"
+      // until the fresh anonymous account is ready, so no page reads a missing uid.
+      setUser(u);
+      if (!u)
         signInAnonymously(auth).catch((e: { code?: string; message: string }) => {
           setAuthError(
             e.code === 'auth/admin-restricted-operation' || e.code === 'auth/operation-not-allowed'
