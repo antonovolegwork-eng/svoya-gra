@@ -223,7 +223,7 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
                 {state.answeringUid && (
                   <Avatar avatar={avatarOf(state.answeringUid, players[state.answeringUid]?.avatar)} size="1.6em" />
                 )}
-                {t.host.answering(nameOf(state.answeringUid))}
+                <span className="answering-text" title={t.host.answering(nameOf(state.answeringUid))}>{nameOf(state.answeringUid)}</span>
               </div>
               <AnswerTimer room={room} />
               <div className="row center wrap">
