@@ -176,70 +176,78 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
           </div>
         )}
 
-        {state.phase === 'question' && (
-          <div className="row wrap center">
-            <button className="btn primary big" onClick={() => run(hostStartTimer(code, room))}>
-              {t.host.openBuzzers}
-            </button>
-            <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.showAnswer}</button>
-          </div>
-        )}
-
-        {state.phase === 'buzzing' && state.timerPending && (
-          <>
-            <p className="center-text muted">{t.host.canBuzzNow}</p>
-            <div className="row wrap center">
-              <button className="btn primary big" onClick={() => run(hostStartTimer(code, room))}>
-                {t.host.startTimer}
-              </button>
-              <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.showAnswer}</button>
-            </div>
-          </>
-        )}
-
-        {state.phase === 'buzzing' && !state.timerPending && (
-          <>
-            <TimerBar deadline={state.deadline} totalSeconds={room.settings.buzzSeconds} label={t.timer.buzz} />
-            <p className="center-text muted">{t.host.waitingBuzz}</p>
-            <div className="row center">
-              <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.nobodyKnows}</button>
-            </div>
-          </>
-        )}
-
-        {state.phase === 'answering' && (
-          <>
-            <div className="answering-name">
-              {state.answeringUid && (
-                <Avatar avatar={avatarOf(state.answeringUid, players[state.answeringUid]?.avatar)} size="1.6em" />
-              )}
-              {t.host.answering(nameOf(state.answeringUid))}
-            </div>
-            <AnswerTimer room={room} />
-            <div className="row center wrap">
-              <button className="btn correct big" onClick={() => run(hostMarkCorrect(code, room, secrets))}>
-                {t.host.correct(state.value)}
-              </button>
-              <button className="btn wrong big" onClick={() => run(hostMarkWrong(code, room, secrets))}>
-                {t.host.wrong(state.value)}
-              </button>
-            </div>
-          </>
-        )}
-
         {state.phase === 'reveal' && (
           <>
             {state.answer && <div className="reveal-answer">{state.answer}</div>}
             <MediaView media={state.answerMedia} small={isPanel} />
             {state.resultUid && <p className="result-line">{t.common.gets(nameOf(state.resultUid), state.value)}</p>}
-            {state.timeUp && <p className="center-text muted">{t.host.timeUp}</p>}
-            <div className="row center">
-              <button className="btn primary big" onClick={() => run(hostSetState(code, { phase: 'board' }))}>
-                {t.host.toBoard}
-              </button>
-            </div>
           </>
         )}
+
+        {/* Timer and buttons stick to the bottom of the window, so a long question or answer never hides them. */}
+        <div className="host-controls">
+          {state.phase === 'question' && (
+            <div className="row wrap center">
+              <button className="btn primary big" onClick={() => run(hostStartTimer(code, room))}>
+                {t.host.openBuzzers}
+              </button>
+              <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.showAnswer}</button>
+            </div>
+          )}
+
+          {state.phase === 'buzzing' && state.timerPending && (
+            <>
+              <p className="center-text muted">{t.host.canBuzzNow}</p>
+              <div className="row wrap center">
+                <button className="btn primary big" onClick={() => run(hostStartTimer(code, room))}>
+                  {t.host.startTimer}
+                </button>
+                <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.showAnswer}</button>
+              </div>
+            </>
+          )}
+
+          {state.phase === 'buzzing' && !state.timerPending && (
+            <>
+              <TimerBar deadline={state.deadline} totalSeconds={room.settings.buzzSeconds} label={t.timer.buzz} />
+              <p className="center-text muted">{t.host.waitingBuzz}</p>
+              <div className="row center">
+                <button className="btn" onClick={() => run(hostReveal(code, room, secrets))}>{t.host.nobodyKnows}</button>
+              </div>
+            </>
+          )}
+
+          {state.phase === 'answering' && (
+            <>
+              <div className="answering-name">
+                {state.answeringUid && (
+                  <Avatar avatar={avatarOf(state.answeringUid, players[state.answeringUid]?.avatar)} size="1.6em" />
+                )}
+                {t.host.answering(nameOf(state.answeringUid))}
+              </div>
+              <AnswerTimer room={room} />
+              <div className="row center wrap">
+                <button className="btn correct big" onClick={() => run(hostMarkCorrect(code, room, secrets))}>
+                  {t.host.correct(state.value)}
+                </button>
+                <button className="btn wrong big" onClick={() => run(hostMarkWrong(code, room, secrets))}>
+                  {t.host.wrong(state.value)}
+                </button>
+              </div>
+            </>
+          )}
+
+          {state.phase === 'reveal' && (
+            <>
+              {state.timeUp && <p className="center-text muted">{t.host.timeUp}</p>}
+              <div className="row center">
+                <button className="btn primary big" onClick={() => run(hostSetState(code, { phase: 'board' }))}>
+                  {t.host.toBoard}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     );
   }
