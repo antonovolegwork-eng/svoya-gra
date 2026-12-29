@@ -623,3 +623,11 @@ strong { font-weight: 700; }
 .host-controls .timer-track { height: 8px; }
 .host-controls .answering-name { font-size: clamp(18px, 2vw, 24px); }
 .host-controls .muted, .host-controls .time-up { font-size: 14px; }
+/* Desktop: status, timer and buttons share one line, so the bar stays low. */
+@media (min-width: 861px) {
+  .host-controls { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; }
+  .host-controls > .timer { flex: 1 1 260px; width: auto; margin: 0; }
+  .host-controls > .row { flex: none; }
+  .host-controls > p, .host-controls > .answering-name { flex: 0 1 auto; max-width: 32%; text-align: left; justify-content: flex-start; }
+  .host-controls .timer-label { text-align: left; }
+}
