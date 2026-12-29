@@ -50,18 +50,20 @@ export function HostFinal({ code, room, secrets, isPanel, run }: {
             );
           })}
         </ul>
-        <p className="center-text muted">{t.host.betsIn(betCount, ids.length)}</p>
         {isPanel && <PanelAnswer answer={secrets.final?.answer} />}
-        <div className="row center">
-          <button
-            className="btn primary big"
-            onClick={() =>
-              (betCount >= ids.length || confirm(t.host.notAllBetConfirm)) &&
-              run(hostShowFinalQuestion(code, room, secrets))
-            }
-          >
-            {t.host.showFinalQuestion}
-          </button>
+        <div className="host-controls">
+          <p className="center-text muted">{t.host.betsIn(betCount, ids.length)}</p>
+          <div className="row center">
+            <button
+              className="btn primary big"
+              onClick={() =>
+                (betCount >= ids.length || confirm(t.host.notAllBetConfirm)) &&
+                run(hostShowFinalQuestion(code, room, secrets))
+              }
+            >
+              {t.host.showFinalQuestion}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -77,28 +79,30 @@ export function HostFinal({ code, room, secrets, isPanel, run }: {
         </div>
         {s.text && <div className="q-text">{s.text}</div>}
         <MediaView media={s.media} small={isPanel} />
-        {s.timerPending ? (
-          <p className="center-text muted">{t.host.finalTimerPending}</p>
-        ) : (
-          <TimerBar deadline={s.deadline} totalSeconds={FINAL_SECONDS} label={t.timer.final} />
-        )}
         {isPanel && <PanelAnswer answer={secrets.final?.answer} />}
-        <p className="center-text muted">{t.host.answersIn(answerCount, ids.length)}</p>
-        <div className="row center wrap">
-          {s.timerPending && (
-            <button className="btn primary big" onClick={() => run(hostStartFinalTimer(code))}>
-              {t.host.startFinalTimer}
-            </button>
+        <div className="host-controls">
+          {s.timerPending ? (
+            <p className="center-text muted">{t.host.finalTimerPending}</p>
+          ) : (
+            <TimerBar deadline={s.deadline} totalSeconds={FINAL_SECONDS} label={t.timer.final} />
           )}
-          <button
-            className={`btn ${s.timerPending ? '' : 'primary big'}`}
-            onClick={() =>
-              (!s.deadline || (!s.timerPending && serverNow() > s.deadline) || confirm(t.host.revealEarlyConfirm)) &&
-              run(hostStartFinalReveal(code, room))
-            }
-          >
-            {t.host.startReveal}
-          </button>
+          <p className="center-text muted">{t.host.answersIn(answerCount, ids.length)}</p>
+          <div className="row center wrap">
+            {s.timerPending && (
+              <button className="btn primary big" onClick={() => run(hostStartFinalTimer(code))}>
+                {t.host.startFinalTimer}
+              </button>
+            )}
+            <button
+              className={`btn ${s.timerPending ? '' : 'primary big'}`}
+              onClick={() =>
+                (!s.deadline || (!s.timerPending && serverNow() > s.deadline) || confirm(t.host.revealEarlyConfirm)) &&
+                run(hostStartFinalReveal(code, room))
+              }
+            >
+              {t.host.startReveal}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -118,7 +122,7 @@ export function HostFinal({ code, room, secrets, isPanel, run }: {
       {isPanel && !s.answer && <PanelAnswer answer={secrets.final?.answer} />}
       <FinalRevealList room={room} current={current} />
       {current && (
-        <div className="row center wrap">
+        <div className="host-controls row center wrap">
           {!shown ? (
             <button className="btn primary big" onClick={() => run(hostShowFinalAnswer(code, current, entryOf(current)))}>
               {t.host.showAnswerOf(players[current].name)}
@@ -143,7 +147,7 @@ export function HostFinal({ code, room, secrets, isPanel, run }: {
               <MediaView media={s.answerMedia} small={isPanel} />
             </>
           )}
-          <div className="row center">
+          <div className="host-controls row center">
             {s.answer === undefined ? (
               <button className="btn primary big" onClick={() => run(hostShowFinalCorrect(code, secrets))}>
                 {t.host.showCorrectAnswer}

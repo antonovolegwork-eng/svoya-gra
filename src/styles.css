@@ -380,7 +380,8 @@ strong { font-weight: 700; }
 
 /* ───────── Question ───────── */
 .question-card {
-  min-height: 300px; justify-content: center; gap: 20px; padding: 30px 34px;
+  --pad-x: 34px; --pad-b: 30px;
+  min-height: 300px; justify-content: center; gap: 20px; padding: 30px var(--pad-x) var(--pad-b);
   background: linear-gradient(180deg, var(--stage-hi), var(--stage));
   border-radius: 22px;
 }
@@ -467,7 +468,7 @@ strong { font-weight: 700; }
 .final li.winner .avatar { box-shadow: 0 0 0 3px #1b124059; }
 
 @media (max-width: 860px) {
-  .question-card { min-height: 0; padding: 20px 18px; gap: 16px; }
+  .question-card { --pad-x: 18px; --pad-b: 20px; min-height: 0; padding: 20px var(--pad-x) var(--pad-b); gap: 16px; }
   .buzzer { margin: 8px auto 16px; }
 }
 
@@ -489,7 +490,7 @@ strong { font-weight: 700; }
 
 /* ───────── Host control panel ("пульт") ───────── */
 .panel-answer { font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--lamp); margin-top: 4px; }
-.game-layout.panel .question-card { min-height: 0; padding: 20px; }
+.game-layout.panel .question-card { --pad-x: 20px; --pad-b: 20px; min-height: 0; padding: 20px var(--pad-x) var(--pad-b); }
 .game-layout.panel .q-text { font-size: 20px; }
 .game-layout.panel .host-answer { border: 2px solid var(--lamp); text-align: left; }
 .game-layout.panel .board-cat { min-height: 44px; padding: 4px 2px; }
@@ -600,3 +601,25 @@ strong { font-weight: 700; }
   .player-action .buzzer.locked { font-size: 17px; }
   .player-action .buzzer-avatar { width: 40px !important; height: 40px !important; flex: none; }
 }
+
+/* Host's timer and buttons stay at the bottom of the window, so a long question,
+   answer or picture never pushes them out of view. They bleed to the card's edges. */
+.question-card > :first-child { margin-top: auto; }
+.host-controls {
+  position: sticky; bottom: 0; z-index: 4; margin-top: auto;
+  display: flex; flex-direction: column; gap: 8px;
+  margin-left: calc(-1 * var(--pad-x)); margin-right: calc(-1 * var(--pad-x)); margin-bottom: calc(-1 * var(--pad-b));
+  padding: 12px var(--pad-x) calc(14px + env(safe-area-inset-bottom));
+  background: #241a4ff2; backdrop-filter: blur(6px);
+  border-top: 1px solid var(--line); border-radius: 0 0 22px 22px;
+}
+.host-controls.row { flex-direction: row; }
+.host-controls .btn.big { padding: 10px 22px; font-size: 16px; border-radius: 12px; }
+.host-controls .btn:not(.big) { padding: 8px 14px; }
+.host-controls .row { gap: 8px; }
+.host-controls .timer { gap: 4px; }
+.host-controls .timer-label { font-size: 14px; }
+.host-controls .timer-label strong { font-size: 17px; }
+.host-controls .timer-track { height: 8px; }
+.host-controls .answering-name { font-size: clamp(18px, 2vw, 24px); }
+.host-controls .muted, .host-controls .time-up { font-size: 14px; }
