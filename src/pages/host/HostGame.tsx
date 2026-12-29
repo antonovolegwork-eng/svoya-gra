@@ -165,7 +165,8 @@ export function HostGame({ code, mode = 'screen', pairKey }: { code: string; mod
           <span className="q-cat">{room.board[cat]?.name}</span>
           <span className="q-points tile">{state.value}</span>
         </div>
-        {state.text && <div className="q-text">{state.text}</div>}
+        {/* On the answer screen the question is hidden to leave room for the answer and its picture/video. */}
+        {state.phase !== 'reveal' && state.text && <div className="q-text">{state.text}</div>}
         {!(state.phase === 'reveal' && state.answerMedia) && <MediaView media={state.media} small={isPanel} />}
         {isPanel && state.phase !== 'reveal' && (
           <div className="host-answer">

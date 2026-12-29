@@ -108,7 +108,8 @@ export function PlayerGame({ code, uid }: { code: string; uid: string }) {
             <span className="q-cat">{room.board[s.cat ?? 0]?.name}</span>
             <span className="q-points tile">{s.value}</span>
           </div>
-          {s.text && <div className="q-text">{s.text}</div>}
+          {/* On the answer screen the question is hidden to leave room for the answer and its picture/video. */}
+          {s.phase !== 'reveal' && s.text && <div className="q-text">{s.text}</div>}
           {!(s.phase === 'reveal' && s.answerMedia) && <MediaView media={s.media} />}
           {s.phase === 'buzzing' && !s.timerPending && (
             <TimerBar deadline={s.deadline} totalSeconds={room.settings.buzzSeconds} label={t.timer.buzz} />
