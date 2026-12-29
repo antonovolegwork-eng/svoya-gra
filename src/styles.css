@@ -417,10 +417,10 @@ strong { font-weight: 700; }
 
 /* ───────── Buzzer ───────── */
 .buzzer {
-  font-family: var(--display); font-size: clamp(26px, 7vw, 48px); font-weight: 800; color: #fff;
-  width: min(76vw, 40vh, 330px); aspect-ratio: 1; margin: 14px auto 18px; border-radius: 50%; border: none;
+  font-family: var(--display); font-size: clamp(22px, 5vw, 34px); font-weight: 800; color: #fff;
+  width: min(64vw, 30vh, 230px); aspect-ratio: 1; margin: 10px auto 14px; border-radius: 50%; border: none;
   cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  text-align: center; padding: 24px; line-height: 1.1;
+  text-align: center; padding: 16px; line-height: 1.1;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6%;
   transition: transform .06s, box-shadow .06s, background-color .2s;
   box-shadow: 0 0 0 12px var(--night-deep), 0 0 0 13px var(--line);
@@ -431,11 +431,11 @@ strong { font-weight: 700; }
   text-shadow: 0 2px 0 #8e123199;
 }
 .buzzer.ready:active { transform: translateY(9px); box-shadow: 0 3px 0 #8e1231, 0 0 0 12px var(--night-deep), 0 0 0 13px #ff4f6a66, 0 0 40px #ff4f6a88; }
-.buzzer.waiting { background: var(--stage-hi); color: var(--muted); font-size: clamp(20px, 5vw, 30px); }
-.buzzer.locked { background: #221a46; color: #7f78ab; font-size: clamp(17px, 4.4vw, 26px); }
+.buzzer.waiting { background: var(--stage-hi); color: var(--muted); font-size: clamp(17px, 3.8vw, 22px); }
+.buzzer.locked { background: #221a46; color: #7f78ab; font-size: clamp(15px, 3.4vw, 19px); }
 .buzzer.mine {
   background: radial-gradient(circle at 50% 32%, #8ff0c8, var(--go) 50%, #179b6c);
-  color: var(--ink); text-shadow: none; font-size: clamp(20px, 5vw, 30px);
+  color: var(--ink); text-shadow: none; font-size: clamp(17px, 3.8vw, 22px);
   box-shadow: 0 0 0 12px var(--night-deep), 0 0 0 13px #35d49a66, 0 0 60px #35d49a66;
 }
 .buzzer:disabled { cursor: default; }
@@ -585,7 +585,7 @@ strong { font-weight: 700; }
   padding: 14px 0 calc(10px + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--night) calc(100% - 18px), #170f3300);
 }
-.player-action .buzzer { margin: 14px auto 10px; }
+.player-action .buzzer { margin: 10px auto 8px; }
 .bet-form .player-action { background: linear-gradient(to top, var(--stage) calc(100% - 18px), #241a4f00); }
 /* On phones and short screens the buzzer becomes a normal wide button, so the question stays readable. */
 @media (max-width: 860px), (max-height: 760px) {
