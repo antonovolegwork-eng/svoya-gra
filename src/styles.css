@@ -524,6 +524,15 @@ strong { font-weight: 700; }
 .drag-handle { cursor: grab; font-size: 20px; color: var(--muted); padding: 0 4px; user-select: none; line-height: 1; }
 .drag-handle:active { cursor: grabbing; }
 .drag-handle:hover { color: var(--lamp); }
+/* Drag & drop category tabs in the editor */
+.tabs .tab { cursor: grab; }
+.tabs .tab:active { cursor: grabbing; }
+.tab-grip { color: var(--muted); margin-right: 6px; font-size: 14px; }
+.tab.dragging { opacity: .4; }
+.tab.drop-before { box-shadow: -4px 0 0 var(--lamp); }
+.tab.drop-after { box-shadow: 4px 0 0 var(--lamp); }
+.cat-name-row { align-items: flex-end; gap: 10px; }
+.cat-move { display: flex; gap: 4px; padding-bottom: 2px; }
 .move-btn { font-size: 11px; padding: 2px 4px; }
 .move-btn:hover:not(:disabled) { color: var(--lamp); }
 .move-btn:disabled { opacity: .25; cursor: default; }

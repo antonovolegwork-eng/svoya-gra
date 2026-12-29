@@ -47,6 +47,9 @@ export function SetEditor({ id }: { id: string }) {
   // Drag & drop of questions inside a category: which row is dragged, and over which row.
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  // Drag & drop of category tabs inside a round.
+  const [catFrom, setCatFrom] = useState<number | null>(null);
+  const [catOver, setCatOver] = useState<number | null>(null);
   // Photo bookkeeping, so removed or never-saved photos don't pile up in the database.
   const savedIds = useRef(new Set<string>()); // photos in the last saved version
   const uploadedIds = useRef(new Set<string>()); // photos uploaded while editing
@@ -98,6 +101,23 @@ export function SetEditor({ id }: { id: string }) {
       const qs = catsOf(d)[ci].questions;
       const [moved] = qs.splice(from, 1);
       qs.splice(to, 0, moved);
+    });
+  };
+
+  /** Moves a category (with all its questions) to another position in the round; the open tab follows it. */
+  const moveCategory = (from: number, to: number) => {
+    const count = catsOf(data).length;
+    if (from === to || to < 0 || to >= count) return;
+    edit((d) => {
+      const cats = catsOf(d);
+      const [moved] = cats.splice(from, 1);
+      cats.splice(to, 0, moved);
+    });
+    setOpenCat((open) => {
+      if (open === from) return to;
+      if (from < open && to >= open) return open - 1;
+      if (from > open && to <= open) return open + 1;
+      return open;
     });
   };
 
@@ -250,7 +270,42 @@ export function SetEditor({ id }: { id: string }) {
       ) : (<>
       <div className="tabs">
         {catsOf(data).map((c, ci) => (
-          <button key={ci} className={`tab ${openCat === ci ? 'active' : ''}`} onClick={() => setOpenCat(ci)}>
+          <button
+            key={ci}
+            draggable
+            title={t.editor.dragCategoryTitle}
+            className={[
+              'tab',
+              openCat === ci ? 'active' : '',
+              catFrom === ci ? 'dragging' : '',
+              catOver === ci && catFrom !== null && catFrom !== ci
+                ? catFrom < ci ? 'drop-after' : 'drop-before'
+                : '',
+            ].join(' ')}
+            onClick={() => setOpenCat(ci)}
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(ci));
+              setCatFrom(ci);
+            }}
+            onDragEnd={() => {
+              setCatFrom(null);
+              setCatOver(null);
+            }}
+            onDragOver={(e) => {
+              if (catFrom === null) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (catOver !== ci) setCatOver(ci);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (catFrom !== null) moveCategory(catFrom, ci);
+              setCatFrom(null);
+              setCatOver(null);
+            }}
+          >
+            <span className="tab-grip" aria-hidden="true">⠿</span>
             {c.name || t.sets.categoryN(ci + 1)}
             <span className="tab-count">
               {c.questions.filter((q) => hasQuestion(q) && hasAnswer(q)).length}/5
@@ -264,14 +319,38 @@ export function SetEditor({ id }: { id: string }) {
         const c = catsOf(data)[ci];
         return (
           <div className="card stack">
-            <label className="field">
-              <span>{t.editor.categoryName(round + 1, ci + 1)}</span>
-              <input
-                value={c.name}
-                maxLength={40}
-                onChange={(e) => edit((d) => { catsOf(d)[ci].name = e.target.value; })}
-              />
-            </label>
+            <div className="row cat-name-row">
+              <label className="field grow">
+                <span>{t.editor.categoryName(round + 1, ci + 1)}</span>
+                <input
+                  value={c.name}
+                  maxLength={40}
+                  onChange={(e) => edit((d) => { catsOf(d)[ci].name = e.target.value; })}
+                />
+              </label>
+              <div className="cat-move">
+                <button
+                  type="button"
+                  className="btn small"
+                  title={t.editor.moveCategoryLeft}
+                  aria-label={t.editor.moveCategoryLeft}
+                  disabled={ci === 0}
+                  onClick={() => moveCategory(ci, ci - 1)}
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  className="btn small"
+                  title={t.editor.moveCategoryRight}
+                  aria-label={t.editor.moveCategoryRight}
+                  disabled={ci === catsOf(data).length - 1}
+                  onClick={() => moveCategory(ci, ci + 1)}
+                >
+                  ▶
+                </button>
+              </div>
+            </div>
             {c.questions.map((q, qi) => (
               <div
                 key={qi}

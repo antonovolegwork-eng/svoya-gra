@@ -125,9 +125,13 @@ const uk = {
     dragTitle: 'Перетягніть, щоб змінити вартість питання',
     moveUp: 'Вище (дешевше)',
     moveDown: 'Нижче (дорожче)',
+    dragCategoryTitle: 'Перетягніть, щоб змінити місце категорії на табло',
+    moveCategoryLeft: 'Категорію лівіше',
+    moveCategoryRight: 'Категорію правіше',
     help: (
       <>
-        Щоб змінити вартість питання, перетягніть його за ⠿ або натисніть ▲ ▼. Порожні питання просто не з’являться на
+        Щоб змінити вартість питання, перетягніть його за ⠿ або натисніть ▲ ▼. Щоб змінити порядок категорій,
+        перетягніть вкладку категорії або натисніть ◀ ▶. Порожні питання просто не з’являться на
         табло. Фото зменшуються автоматично. Відео додавайте посиланням (YouTube, можна з часом початку, напр.{' '}
         <code>?t=45</code>, або пряме посилання на .mp4).
       </>
@@ -419,9 +423,13 @@ const en: Messages = {
     dragTitle: 'Drag to change the question’s value',
     moveUp: 'Up (lower value)',
     moveDown: 'Down (higher value)',
+    dragCategoryTitle: 'Drag to change the category’s place on the board',
+    moveCategoryLeft: 'Move category left',
+    moveCategoryRight: 'Move category right',
     help: (
       <>
-        To change a question’s value, drag it by ⠿ or click ▲ ▼. Empty questions simply don’t appear on the board.
+        To change a question’s value, drag it by ⠿ or click ▲ ▼. To reorder categories, drag a category tab
+        or click ◀ ▶. Empty questions simply don’t appear on the board.
         Photos are shrunk automatically. Add videos as a link (YouTube, optionally with a start time like{' '}
         <code>?t=45</code>, or a direct link to an .mp4 file).
       </>
