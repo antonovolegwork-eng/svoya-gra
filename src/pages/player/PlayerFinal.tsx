@@ -60,7 +60,6 @@ export function PlayerFinal({ code, uid, room }: { code: string; uid: string; ro
         <span className="q-cat">{s.category}</span>
         <span className="q-points tile">{t.common.final}</span>
       </div>
-      {s.text && <div className="q-text small-q">{s.text}</div>}
       <FinalRevealList room={room} current={(s.finalOrder ?? []).find((id) => room.players?.[id] && s.finalShown?.[id]?.correct === undefined)} />
       {s.answer !== undefined ? (
         <>
